@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Würfel-Simulation – Edler Spieltisch</title>
+    <!-- Tailwind CSS für responsives Layout und moderne UI-Komponenten -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter für klare UI & Playfair Display für edle Akzente -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Grundlegende Variablen und Spieltisch-Ästhetik */
+        :root {
+            --dice-size: 96px;
+            --dice-half: 48px;
+            --ivory-light: #fdfbf7;
+            --ivory-mid: #f3ece0;
+            --ivory-dark: #dfd3be;
+            --pip-color: #1c1917;
+            --pip-red: #b91c1c;
+            --felt-green: #113829;
+            --felt-dark: #091f16;
+            --wood-border: #3e2723;
+            --gold-accent: #d4af37;
+        }
+
+        /* Responsiv kleinere Würfel auf sehr kleinen Smartphones */
+        @media (max-width: 480px) {
+            :root {
+                --dice-size: 76px;
+                --dice-half: 38px;
+            }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 35%, #194d38 0%, var(--felt-green) 55%, var(--felt-dark) 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Subtile Filz-Textur über SVG-Rauschen */
+        .felt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.045;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            z-index: 0;
+        }
+
+        .font-serif-title {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* 3D Bühne für die Würfel */
+        .dice-stage {
+            perspective: 1100px;
+            perspective-origin: 50% 45%;
+        }
+
+        /* Wrapper für einzelnen Würfel inkl. Schatten und Sprung-Animation */
+        .dice-slot {
+            position: relative;
+            width: calc(var(--dice-size) + 28px);
+            height: calc(var(--dice-size) + 38px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .dice-slot:hover:not(.rolling) {
+            transform: translateY(-4px);
+        }
+
+        /* Bodenschatten unter jedem Würfel */
+        .dice-shadow {
+            position: absolute;
+            bottom: 8px;
+            width: calc(var(--dice-size) * 0.92);
+            height: 18px;
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 72%);
+            border-radius: 50%;
+            transition: all 0.4s ease;
+            pointer-events: none;
+        }
+
+        /* Wenn der Würfel geworfen wird, zieht sich der Schatten zusammen */
+        .dice-slot.rolling .dice-shadow {
+            transform: scale(0.65);
+            opacity: 0.35;
+            animation: shadowBounce 0.85s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        @keyframes shadowBounce {
+            0% { transform: scale(1); opacity: 0.65; }
+            35% { transform: scale(0.5); opacity: 0.25; }
+            70% { transform: scale(0.85); opacity: 0.55; }
+            85% { transform: scale(0.72); opacity: 0.4; }
+            100% { transform: scale(1); opacity: 0.65; }
+        }
+
+        /* Sprungbewegung beim Würfeln */
+        .dice-jumper {
+            width: var(--dice-size);
+            height: var(--dice-size);
+            transform-style: preserve-3d;
+            transition: transform 0.2s ease;
+        }
+
+        .dice-slot.rolling .dice-jumper {
+            animation: diceJump 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes diceJump {
+            0% { transform: translateY(0) scale(1); }
+            32% { transform: translateY(-68px) scale(1.12); }
+            65% { transform: translateY(0) scale(1); }
+            80% { transform: translateY(-16px) scale(1.03); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        /* Der eigentliche 3D-Würfel */
+        .cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.12);
+        }
+
+        /* Würfelseiten (Elfenbein-Optik mit abgerundeten Kanten und innerem Lichtverlauf) */
+        .face {
+            position: absolute;
+            width: var(--dice-size);
+            height: var(--dice-size);
+            background: radial-gradient(circle at 35% 30%, var(--ivory-light) 0%, var(--ivory-mid) 65%, var(--ivory-dark) 100%);
+            border-radius: 18%;
+            box-shadow:
+                inset 0 0 10px rgba(139, 115, 85, 0.25),
+                inset 2px 2px 4px rgba(255, 255, 255, 0.9),
+                inset -2px -2px 5px rgba(120, 98, 70, 0.3),
+                0 0 1px rgba(0, 0, 0, 0.4);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 15%;
+            gap: 4%;
+            backface-visibility: hidden;
+        }
+
+        /* Innenkern gegen Durchscheinen an den Ecken */
+        .cube::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            background: #d6c7b2;
+            transform: translateZ(0);
+            border-radius: 12%;
+        }
+
+        /* Positionierung der 6 Seiten im 3D-Raum */
+        .face-1 { transform: rotateY(0deg) translateZ(var(--dice-half)); }
+        .face-6 { transform: rotateY(180deg) translateZ(var(--dice-half)); }
+        .face-2 { transform: rotateY(-90deg) translateZ(var(--dice-half)); }
+        .face-5 { transform: rotateY(90deg) translateZ(var(--dice-half)); }
+        .face-3 { transform: rotateX(-90deg) translateZ(var(--dice-half)); }
+        .face-4 { transform: rotateX(90deg) translateZ(var(--dice-half)); }
+
+        /* Würfelaugen (Pips) mit eingesenktem 3D-Effekt */
+        .pip {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #44403c 0%, var(--pip-color) 70%);
+            box-shadow:
+                inset 0 1px 2px rgba(0, 0, 0, 0.8),
+                0 1px 1px rgba(255, 255, 255, 0.7);
+            align-self: center;
+            justify-self: center;
+            transform: scale(0.84);
+        }
+
+        /* Traditionelles rotes Auge bei der 1 (und optional 4) für edlen Look */
+        .face-1 .pip {
+            background: radial-gradient(circle at 35% 35%, #ef4444 0%, var(--pip-red) 75%);
+            transform: scale(1.08);
+        }
+
+        /* Grid-Positionen der Augen */
+        .pip-tl { grid-area: 1 / 1; }
+        .pip-tr { grid-area: 1 / 3; }
+        .pip-ml { grid-area: 2 / 1; }
+        .pip-mc { grid-area: 2 / 2; }
+        .pip-mr { grid-area: 2 / 3; }
+        .pip-bl { grid-area: 3 / 1; }
+        .pip-br { grid-area: 3 / 3; }
+
+        /* Zustand: Würfel gehalten / gesperrt */
+        .dice-slot.locked .face {
+            box-shadow:
+                inset 0 0 12px rgba(212, 175, 55, 0.45),
+                0 0 0 3px var(--gold-accent),
+                0 0 18px rgba(212, 175, 55, 0.45);
+        }
+
+        .lock-badge {
+            position: absolute;
+            top: -4px;
+            right: 4px;
+            background: linear-gradient(135deg, #f59e0b, #b45309);
+            color: #fff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            opacity: 0;
+            transform: scale(0.7) translateY(4px);
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .dice-slot.locked .lock-badge {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+
+        /* Edle Holz- & Gold-UI-Elemente */
+        .table-panel {
+            background: rgba(9, 31, 22, 0.68);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .btn-gold {
+            background: linear-gradient(180deg, #eab308 0%, #ca8a04 100%);
+            color: #1c1917;
+            box-shadow: 0 4px 14px rgba(202, 138, 4, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+            transition: all 0.15s ease;
+        }
+
+        .btn-gold:hover:not(:disabled) {
+            background: linear-gradient(180deg, #facc15 0%, #d97706 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(234, 179, 8, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+        }
+
+        .btn-gold:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .btn-gold:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Custom Scrollbar für Historie */
+        .history-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .history-scroll::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+        .history-scroll::-webkit-scrollbar-thumb {
+            background: rgba(212, 175, 55, 0.35);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between p-3 sm:p-6">
+    <!-- Filz-Struktur Overlay -->
+    <div class="felt-overlay"></div>
+
+    <!-- Kopfbereich: Titel, Würfelanzahl-Auswahl & Ton-Schalter -->
+    <header class="relative z-10 w-full max-w-4xl mx-auto">
+        <div class="table-panel rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <!-- Titel & Untertitel -->
+            <div class="text-center md:text-left">
+                <div class="flex items-center justify-center md:justify-start gap-2.5">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="18" x="3" y="3" rx="3" ry="3"/>
+                            <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/>
+                            <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/>
+                            <circle cx="12" cy="12" r="1.2" fill="currentColor"/>
+                            <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/>
+                            <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/>
+                        </svg>
+                    </span>
+                    <h1 class="font-serif-title text-2xl sm:text-3xl font-bold tracking-wide text-amber-50">
+                        3D Würfel-Tisch
+                    </h1>
+                </div>
+                <p class="text-xs sm:text-sm text-emerald-200/75 mt-0.5">
+                    Tippe auf einen Würfel, um ihn zu halten • <kbd class="px-1.5 py-0.5 text-[11px] bg-black/30 rounded border border-white/10">Leertaste</kbd> zum Würfeln
+                </p>
+            </div>
+
+            <!-- Steuerung: Würfelanzahl (1-5) & Sound -->
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <!-- Anzahl Würfel -->
+                <div class="flex items-center bg-black/35 p-1 rounded-xl border border-white/10" role="group" aria-label="Anzahl der Würfel">
+                    <span class="text-xs font-medium text-emerald-200/80 px-2.5 hidden sm:inline">Würfel:</span>
+                    <button type="button" data-count="1" class="count-btn w-9 h-9 rounded-lg text-sm font-semibold transition-all">1</button>
+                    <button type="button" data-count="2" class="count-btn w-9 h-9 rounded-lg text-sm font-semibold transition-all">2</button>
+                    <button type="button" data-count="3" class="count-btn w-9 h-9 rounded-lg text-sm font-semibold transition-all">3</button>
+                    <button type="button" data-count="4" class="count-btn w-9 h-9 rounded-lg text-sm font-semibold transition-all">4</button>
+                    <button type="button" data-count="5" class="count-btn w-9 h-9 rounded-lg text-sm font-semibold transition-all">5</button>
+                </div>
+
+                <!-- Ton Ein/Aus Button -->
+                <button id="soundToggleBtn" type="button" title="Soundeffekte umschalten" class="p-2.5 rounded-xl bg-black/35 hover:bg-black/50 border border-white/10 text-amber-300 transition-colors flex items-center gap-1.5 text-xs font-medium">
+                    <svg id="soundIconOn" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg id="soundIconOff" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                    <span class="hidden sm:inline" id="soundLabel">Ton an</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hauptbereich: 3D-Würfeltisch & Ergebnis-Anzeige -->
+    <main class="relative z-10 w-full max-w-4xl mx-auto my-auto py-4 sm:py-6 flex flex-col items-center justify-center gap-5">
+        
+        <!-- Status-Banner / Hinweis-Meldung (statt alert) -->
+        <div id="statusToast" class="h-7 flex items-center justify-center">
+            <span id="statusMessage" class="text-xs sm:text-sm font-medium px-3.5 py-1 rounded-full bg-black/30 text-emerald-100/90 border border-white/10 transition-all duration-300">
+                Bereit zum Würfeln!
+            </span>
+        </div>
+
+        <!-- 3D-Bühne für die Würfel -->
+        <section aria-label="3D Würfelfläche" class="dice-stage w-full min-h-[190px] sm:min-h-[230px] flex flex-wrap items-center justify-center gap-3 sm:gap-6 px-2 py-4">
+            <!-- Würfel werden dynamisch per JavaScript gerendert -->
+            <div id="diceContainer" class="flex flex-wrap items-center justify-center gap-3 sm:gap-6"></div>
+        </section>
+
+        <!-- Aktuelle Auswertung: Gesamtsumme & Einzelwerte -->
+        <section class="table-panel rounded-2xl px-6 py-4 w-full max-w-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+                <div class="text-center sm:text-left">
+                    <span class="block text-[11px] uppercase tracking-wider text-emerald-300/75 font-semibold">Gesamtsumme</span>
+                    <span id="totalScore" class="font-serif-title text-4xl sm:text-5xl font-bold text-amber-400 drop-shadow">0</span>
+                </div>
+                <div class="h-10 w-px bg-white/10 hidden sm:block"></div>
+                <div>
+                    <span class="block text-[11px] uppercase tracking-wider text-emerald-300/75 font-semibold mb-1.5 text-center sm:text-left">Einzelwerte</span>
+                    <div id="individualValues" class="flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
+                        <!-- Einzelne Badges werden hier eingefügt -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kombinationserkennung (z.B. Pasch, Straße, Kniffel) -->
+            <div id="comboBadgeContainer" class="hidden sm:flex flex-col items-end">
+                <span class="text-[11px] uppercase tracking-wider text-emerald-300/75 font-semibold mb-1">Wurf-Muster</span>
+                <span id="comboBadge" class="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+                    –
+                </span>
+            </div>
+        </section>
+
+        <!-- Aktions-Buttons: Würfeln & Alle freigeben -->
+        <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 w-full max-w-xl">
+            <button id="rollBtn" type="button" class="btn-gold flex-1 min-w-[200px] py-3.5 px-8 rounded-2xl font-bold text-base sm:text-lg tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
+                <span id="rollBtnText">Würfeln</span>
+            </button>
+
+            <button id="unlockAllBtn" type="button" disabled class="py-3.5 px-5 rounded-2xl bg-black/40 hover:bg-black/55 disabled:opacity-40 disabled:cursor-not-allowed border border-amber-400/30 text-amber-200 font-semibold text-sm sm:text-base transition-all flex items-center gap-2 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+                </svg>
+                <span>Alle freigeben</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Fußbereich: Wurf-Historie -->
+    <footer class="relative z-10 w-full max-w-4xl mx-auto">
+        <div class="table-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2.5">
+                <h2 class="text-xs uppercase tracking-wider font-semibold text-emerald-200/85 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    Letzte Würfe (<span id="rollCounter">0</span>)
+                </h2>
+                <button id="clearHistoryBtn" type="button" class="text-xs text-emerald-300/70 hover:text-amber-300 transition-colors cursor-pointer">
+                    Verlauf löschen
+                </button>
+            </div>
+            
+            <div id="historyList" class="history-scroll max-h-28 overflow-y-auto space-y-1.5 pr-1 text-xs sm:text-sm">
+                <p class="text-emerald-200/50 italic text-xs py-2 text-center">Noch keine Würfe aufgezeichnet. Klicke auf „Würfeln“!</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * 3D Würfel-Simulation – Hauptlogik
+         * Verwaltet Zustand, 3D-Rotationen, Sperrfunktion, Historie und Web Audio Soundeffekte.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Anwendungszustand ---
+            const state = {
+                diceCount: 5,               // Standardmäßig 5 Würfel (ideal für Kniffel/Yahtzee)
+                dice: [],                   // Array von Würfel-Objekten: { id, value, locked, rotX, rotY, rotZ }
+                isRolling: false,           // Verhindert Doppelklicks während der Animation
+                soundEnabled: true,         // Web Audio API Soundeffekte
+                rollCount: 0,               // Gesamtzahl der Würfe
+                history: []                 // Historie der letzten Würfe
+            };
+
+            // --- DOM-Referenzen ---
+            const diceContainer = document.getElementById('diceContainer');
+            const totalScoreEl = document.getElementById('totalScore');
+            const individualValuesEl = document.getElementById('individualValues');
+            const comboBadgeEl = document.getElementById('comboBadge');
+            const rollBtn = document.getElementById('rollBtn');
+            const rollBtnText = document.getElementById('rollBtnText');
+            const unlockAllBtn = document.getElementById('unlockAllBtn');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const soundIconOn = document.getElementById('soundIconOn');
+            const soundIconOff = document.getElementById('soundIconOff');
+            const soundLabel = document.getElementById('soundLabel');
+            const statusMessageEl = document.getElementById('statusMessage');
+            const historyListEl = document.getElementById('historyList');
+            const rollCounterEl = document.getElementById('rollCounter');
+            const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+            const countBtns = document.querySelectorAll('.count-btn');
+
+            // --- Web Audio API Synthesizer für realistische Würfelgeräusche ---
+            let audioCtx = null;
+
+            function initAudio() {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        audioCtx = new AudioContext();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            }
+
+            /**
+             * Erzeugt ein kurzes, holzig-knackiges Klack-Geräusch (Aufprall auf dem Tisch/aneinander)
+             */
+            function playDiceClack(delaySeconds = 0, intensity = 1) {
+                if (!state.soundEnabled) return;
+                try {
+                    initAudio();
+                    if (!audioCtx) return;
+
+                    const now = audioCtx.currentTime + delaySeconds;
+
+                    // 1. Kurzer Perkussions-Ton (Holz/Elfenbein-Resonanz)
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    // Zufällige leichte Tonhöhenvariation für Natürlichkeit
+                    const baseFreq = 260 + Math.random() * 140;
+                    osc.frequency.setValueAtTime(baseFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.045);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.22 * intensity, now + 0.004);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+
+                    // 2. Kurzer gefilterter Rausch-Impuls für Oberflächen-Textur
+                    const bufferSize = Math.floor(audioCtx.sampleRate * 0.03);
+                    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+                    }
+
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = noiseBuffer;
+
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = 1100 + Math.random() * 500;
+                    filter.Q.value = 2.0;
+
+                    const noiseGain = audioCtx.createGain();
+                    noiseGain.gain.setValueAtTime(0.18 * intensity, now);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+                    noise.connect(filter);
+                    filter.connect(noiseGain);
+                    noiseGain.connect(audioCtx.destination);
+                    noise.start(now);
+                } catch (e) {
+                    // Audio-Fehler still abfangen, falls Browser Autoplay blockiert
+                }
+            }
+
+            /**
+             * Erzeugt eine Abfolge von Klack-Geräuschen passend zur Sprung-Animation
+             */
+            function playRollSequence(activeDiceCount) {
+                if (!state.soundEnabled || activeDiceCount === 0) return;
+                // Schütteln beim Abwurf
+                playDiceClack(0.02, 0.7);
+                playDiceClack(0.09, 0.85);
+                if (activeDiceCount > 1) playDiceClack(0.15, 0.6);
+                // Erster Aufprall auf dem Tisch (bei ca. 65% der 850ms Animation = ~0.52s)
+                playDiceClack(0.50, 1.0);
+                if (activeDiceCount > 1) playDiceClack(0.54, 0.8);
+                if (activeDiceCount > 3) playDiceClack(0.58, 0.65);
+                // Zweiter kleiner Nachhüpfer (bei ca. 0.76s)
+                playDiceClack(0.75, 0.45);
+            }
+
+            /**
+             * Dezenter Klick-Sound beim Sperren/Entsperren eines Würfels
+             */
+            function playLockTick(isLocking) {
+                if (!state.soundEnabled) return;
+                try {
+                    initAudio();
+                    if (!audioCtx) return;
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(isLocking ? 520 : 380, now);
+                    osc.frequency.exponentialRampToValueAtTime(isLocking ? 780 : 260, now + 0.06);
+
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.075);
+                } catch (e) {}
+            }
+
+            // --- 3D-Würfel-Geometrie & Rotationen ---
+
+            /**
+             * Gibt die Basis-Zielwinkel (rotateX, rotateY) zurück,
+             * damit die gewünschte Augenzahl (1–6) exakt nach vorne zum Betrachter zeigt.
+             */
+            function getTargetRotationForValue(value) {
+                switch (value) {
+                    case 1: return { x: 0, y: 0 };       // Vorderseite
+                    case 6: return { x: 0, y: 180 };     // Rückseite
+                    case 2: return { x: 0, y: 90 };      // Linke Seite nach vorne drehen
+                    case 5: return { x: 0, y: -90 };     // Rechte Seite nach vorne drehen
+                    case 3: return { x: 90, y: 0 };      // Unterseite nach vorne drehen
+                    case 4: return { x: -90, y: 0 };     // Oberseite nach vorne drehen
+                    default: return { x: 0, y: 0 };
+                }
+            }
+
+            /**
+             * Erzeugt das HTML-Markup für alle 6 Seiten eines 3D-Würfels
+             */
+            function createCubeFacesHTML() {
+                return `
+                    <div class="face face-1">
+                        <span class="pip pip-mc"></span>
+                    </div>
+                    <div class="face face-2">
+                        <span class="pip pip-tr"></span>
+                        <span class="pip pip-bl"></span>
+                    </div>
+                    <div class="face face-3">
+                        <span class="pip pip-tr"></span>
+                        <span class="pip pip-mc"></span>
+                        <span class="pip pip-bl"></span>
+                    </div>
+                    <div class="face face-4">
+                        <span class="pip pip-tl"></span>
+                        <span class="pip pip-tr"></span>
+                        <span class="pip pip-bl"></span>
+                        <span class="pip pip-br"></span>
+                    </div>
+                    <div class="face face-5">
+                        <span class="pip pip-tl"></span>
+                        <span class="pip pip-tr"></span>
+                        <span class="pip pip-mc"></span>
+                        <span class="pip pip-bl"></span>
+                        <span class="pip pip-br"></span>
+                    </div>
+                    <div class="face face-6">
+                        <span class="pip pip-tl"></span>
+                        <span class="pip pip-tr"></span>
+                        <span class="pip pip-ml"></span>
+                        <span class="pip pip-mr"></span>
+                        <span class="pip pip-bl"></span>
+                        <span class="pip pip-br"></span>
+                    </div>
+                `;
+            }
+
+            /**
+             * Initialisiert oder aktualisiert die Würfel-Slots bei Änderung der Würfelanzahl
+             */
+            function setDiceCount(count) {
+                if (state.isRolling) return;
+                state.diceCount = count;
+
+                // Aktiven Button hervorheben
+                countBtns.forEach(btn => {
+                    const btnCount = parseInt(btn.dataset.count, 10);
+                    if (btnCount === count) {
+                        btn.classList.add('bg-amber-500', 'text-stone-950', 'shadow');
+                        btn.classList.remove('text-emerald-100/80', 'hover:bg-white/10');
+                    } else {
+                        btn.classList.remove('bg-amber-500', 'text-stone-950', 'shadow');
+                        btn.classList.add('text-emerald-100/80', 'hover:bg-white/10');
+                    }
+                });
+
+                // Würfel-Array anpassen (bestehende Werte/Sperren nach Möglichkeit erhalten)
+                const newDice = [];
+                for (let i = 0; i < count; i++) {
+                    if (state.dice[i]) {
+                        newDice.push(state.dice[i]);
+                    } else {
+                        const initialVal = Math.floor(Math.random() * 6) + 1;
+                        const rot = getTargetRotationForValue(initialVal);
+                        newDice.push({
+                            id: i,
+                            value: initialVal,
+                            locked: false,
+                            rotX: rot.x,
+                            rotY: rot.y
+                        });
+                    }
+                }
+                state.dice = newDice;
+
+                renderDiceStage();
+                updateSummaryUI();
+                updateStatusMessage(`${count} ${count === 1 ? 'Würfel' : 'Würfel'} auf dem Tisch.`);
+            }
+
+            /**
+             * Rendert alle aktiven 3D-Würfel in den DOM
+             */
+            function renderDiceStage() {
+                diceContainer.innerHTML = '';
+
+                state.dice.forEach((die, index) => {
+                    const slot = document.createElement('div');
+                    slot.className = `dice-slot ${die.locked ? 'locked' : ''}`;
+                    slot.setAttribute('role', 'button');
+                    slot.setAttribute('tabindex', '0');
+                    slot.setAttribute('aria-label', `Würfel ${index + 1}, Wert ${die.value}${die.locked ? ', gehalten' : ''}`);
+                    slot.dataset.index = index;
+
+                    slot.innerHTML = `
+                        <div class="lock-badge">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                            <span>Gehalten</span>
+                        </div>
+                        <div class="dice-jumper">
+                            <div class="cube" id="cube-${index}" style="transform: rotateX(${die.rotX}deg) rotateY(${die.rotY}deg);">
+                                ${createCubeFacesHTML()}
+                            </div>
+                        </div>
+                        <div class="dice-shadow"></div>
+                    `;
+
+                    // Klick & Tastatur-Interaktion zum Halten/Sperren
+                    slot.addEventListener('click', () => toggleDieLock(index));
+                    slot.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            toggleDieLock(index);
+                        }
+                    });
+
+                    diceContainer.appendChild(slot);
+                });
+
+                updateUnlockAllButton();
+            }
+
+            /**
+             * Sperrt oder entsperrt einen einzelnen Würfel
+             */
+            function toggleDieLock(index) {
+                if (state.isRolling) return;
+                const die = state.dice[index];
+                if (!die) return;
+
+                die.locked = !die.locked;
+                playLockTick(die.locked);
+
+                const slotEl = diceContainer.children[index];
+                if (slotEl) {
+                    slotEl.classList.toggle('locked', die.locked);
+                    slotEl.setAttribute('aria-label', `Würfel ${index + 1}, Wert ${die.value}${die.locked ? ', gehalten' : ''}`);
+                }
+
+                updateUnlockAllButton();
+                const lockedCount = state.dice.filter(d => d.locked).length;
+                if (lockedCount === state.diceCount) {
+                    updateStatusMessage('Alle Würfel sind gehalten! Gib mindestens einen frei zum Würfeln.', 'warning');
+                } else if (die.locked) {
+                    updateStatusMessage(`Würfel #${index + 1} (${die.value}) wird gehalten.`);
+                } else {
+                    updateStatusMessage(`Würfel #${index + 1} wieder freigegeben.`);
+                }
+            }
+
+            /**
+             * Gibt alle gehaltenen Würfel wieder frei
+             */
+            function unlockAllDice() {
+                if (state.isRolling) return;
+                let changed = false;
+                state.dice.forEach((die, idx) => {
+                    if (die.locked) {
+                        die.locked = false;
+                        changed = true;
+                        const slotEl = diceContainer.children[idx];
+                        if (slotEl) slotEl.classList.remove('locked');
+                    }
+                });
+                if (changed) {
+                    playLockTick(false);
+                    updateUnlockAllButton();
+                    updateStatusMessage('Alle Würfel wurden freigegeben.');
+                }
+            }
+
+            function updateUnlockAllButton() {
+                const anyLocked = state.dice.some(d => d.locked);
+                unlockAllBtn.disabled = !anyLocked || state.isRolling;
+            }
+
+            /**
+             * Führt den 3D-Wurf für alle nicht gesperrten Würfel aus
+             */
+            function rollDice() {
+                if (state.isRolling) return;
+
+                const unlockedDice = state.dice.filter(d => !d.locked);
+                if (unlockedDice.length === 0) {
+                    updateStatusMessage('Alle Würfel sind gesperrt! Bitte mindestens einen Würfel freigeben.', 'warning');
+                    // Kurzes Wackeln am "Alle freigeben" Button als visueller Hinweis
+                    unlockAllBtn.classList.add('ring-2', 'ring-amber-400');
+                    setTimeout(() => unlockAllBtn.classList.remove('ring-2', 'ring-amber-400'), 600);
+                    return;
+                }
+
+                state.isRolling = true;
+                rollBtn.disabled = true;
+                unlockAllBtn.disabled = true;
+                rollBtnText.textContent = 'Würfelt...';
+                updateStatusMessage('Die Würfel rollen...');
+
+                // Soundeffekte abspielen
+                playRollSequence(unlockedDice.length);
+
+                // Für jeden freien Würfel neuen Zufallswert und volle 360°-Mehrfachdrehungen berechnen
+                state.dice.forEach((die, index) => {
+                    if (die.locked) return;
+
+                    const newValue = Math.floor(Math.random() * 6) + 1;
+                    die.value = newValue;
+
+                    const baseRot = getTargetRotationForValue(newValue);
+
+                    // Mehrere volle Umdrehungen (2 bis 4) auf X- und Y-Achse addieren,
+                    // damit sich der Würfel realistisch über mehrere Achsen überschlägt
+                    const extraSpinsX = (Math.floor(Math.random() * 3) + 2) * 360 * (Math.random() > 0.5 ? 1 : -1);
+                    const extraSpinsY = (Math.floor(Math.random() * 3) + 2) * 360 * (Math.random() > 0.5 ? 1 : -1);
+
+                    // Aktuellen Winkel auf das nächste Vielfache von 360 normalisieren, dann Zielwinkel + Spins addieren
+                    const currentBaseX = Math.round(die.rotX / 360) * 360;
+                    const currentBaseY = Math.round(die.rotY / 360) * 360;
+
+                    die.rotX = currentBaseX + extraSpinsX + baseRot.x;
+                    die.rotY = currentBaseY + extraSpinsY + baseRot.y;
+
+                    const slotEl = diceContainer.children[index];
+                    const cubeEl = document.getElementById(`cube-${index}`);
+
+                    if (slotEl && cubeEl) {
+                        // Sprung-Animation neu triggern
+                        slotEl.classList.remove('rolling');
+                        void slotEl.offsetWidth; // Reflow erzwingen
+                        slotEl.classList.add('rolling');
+
+                        // 3D-Rotation setzen
+                        cubeEl.style.transform = `rotateX(${die.rotX}deg) rotateY(${die.rotY}deg)`;
+                    }
+                });
+
+                // Nach Abschluss der 850ms Wurf-Animation Ergebnisse aktualisieren
+                setTimeout(() => {
+                    state.isRolling = false;
+                    rollBtn.disabled = false;
+                    rollBtnText.textContent = 'Würfeln';
+                    updateUnlockAllButton();
+
+                    // Rolling-Klasse entfernen
+                    Array.from(diceContainer.children).forEach((slot, idx) => {
+                        slot.classList.remove('rolling');
+                        slot.setAttribute('aria-label', `Würfel ${idx + 1}, Wert ${state.dice[idx].value}${state.dice[idx].locked ? ', gehalten' : ''}`);
+                    });
+
+                    // Auswertung & Historie aktualisieren
+                    state.rollCount++;
+                    updateSummaryUI();
+                    addRollToHistory();
+                    
+                    const sum = state.dice.reduce((acc, d) => acc + d.value, 0);
+                    updateStatusMessage(`Gewürfelt! Gesamtsumme: ${sum}`);
+                }, 860);
+            }
+
+            /**
+             * Erkennt typische Würfel-Kombinationen (Pasch, Full House, Straße, Kniffel)
+             */
+            function detectPattern(values) {
+                const n = values.length;
+                if (n < 2) return null;
+
+                const counts = {};
+                values.forEach(v => counts[v] = (counts[v] || 0) + 1);
+                const freq = Object.values(counts).sort((a, b) => b - a);
+                const uniqueSorted = [...new Set(values)].sort((a, b) => a - b);
+
+                if (n === 5 && freq[0] === 5) return '🎉 Großer Pasch (5 Gleiche)!';
+                if (freq[0] === 4) return '🔥 Vierling!';
+                if (n === 5 && freq[0] === 3 && freq[1] === 2) return '🏠 Full House!';
+                if (n === 5 && uniqueSorted.length === 5 && (uniqueSorted[4] - uniqueSorted[0] === 4)) {
+                    return '✨ Große Straße!';
+                }
+                if (n >= 4 && hasConsecutive(uniqueSorted, 4)) {
+                    return '⭐ Kleine Straße!';
+                }
+                if (freq[0] === 3) return '🎯 Drilling!';
+                if (freq[0] === 2 && freq[1] === 2) return '✌️ Zwei Paare';
+                if (freq[0] === 2) return '👍 Ein Paar';
+
+                return null;
+            }
+
+            function hasConsecutive(sortedUnique, targetLen) {
+                let streak = 1;
+                for (let i = 1; i < sortedUnique.length; i++) {
+                    if (sortedUnique[i] === sortedUnique[i - 1] + 1) {
+                        streak++;
+                        if (streak >= targetLen) return true;
+                    } else {
+                        streak = 1;
+                    }
+                }
+                return false;
+            }
+
+            /**
+             * Aktualisiert Gesamtsumme, Einzelwerte-Badges und Muster-Anzeige
+             */
+            function updateSummaryUI() {
+                const values = state.dice.map(d => d.value);
+                const sum = values.reduce((acc, val) => acc + val, 0);
+
+                // Summe animiert aktualisieren
+                totalScoreEl.textContent = sum;
+
+                // Einzelwerte rendern
+                individualValuesEl.innerHTML = state.dice.map(d => `
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg font-bold text-sm transition-all ${
+                        d.locked 
+                            ? 'bg-amber-500/25 text-amber-300 border border-amber-400/60 shadow-inner' 
+                            : 'bg-black/40 text-amber-50 border border-white/15'
+                    }" title="${d.locked ? 'Gehaltener Würfel' : 'Freier Würfel'}">
+                        ${d.value}
+                    </span>
+                `).join('');
+
+                // Muster / Kombination prüfen
+                const pattern = detectPattern(values);
+                if (pattern) {
+                    comboBadgeEl.textContent = pattern;
+                    comboBadgeEl.classList.remove('opacity-50');
+                } else {
+                    comboBadgeEl.textContent = state.diceCount === 1 ? 'Einzelwurf' : 'Kein besonderes Muster';
+                    comboBadgeEl.classList.add('opacity-50');
+                }
+            }
+
+            /**
+             * Fügt den aktuellen Wurf der Historie hinzu
+             */
+            function addRollToHistory() {
+                const values = state.dice.map(d => d.value);
+                const sum = values.reduce((a, b) => a + b, 0);
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                state.history.unshift({
+                    number: state.rollCount,
+                    values: [...values],
+                    sum,
+                    time: timeStr,
+                    pattern: detectPattern(values)
+                });
+
+                // Maximal 25 Einträge speichern
+                if (state.history.length > 25) {
+                    state.history.pop();
+                }
+
+                renderHistory();
+            }
+
+            function renderHistory() {
+                rollCounterEl.textContent = state.rollCount;
+
+                if (state.history.length === 0) {
+                    historyListEl.innerHTML = `<p class="text-emerald-200/50 italic text-xs py-2 text-center">Noch keine Würfe aufgezeichnet. Klicke auf „Würfeln“!</p>`;
+                    return;
+                }
+
+                historyListEl.innerHTML = state.history.map((entry, idx) => `
+                    <div class="flex items-center justify-between px-3 py-1.5 rounded-lg ${idx === 0 ? 'bg-amber-500/15 border border-amber-400/25' : 'bg-black/25 border border-white/5'}">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-[11px] font-mono text-emerald-300/60 w-7">#${entry.number}</span>
+                            <div class="flex items-center gap-1">
+                                ${entry.values.map(v => `
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-stone-100 text-stone-900 font-bold text-xs shadow-sm">${v}</span>
+                                `).join('')}
+                            </div>
+                            ${entry.pattern ? `<span class="hidden sm:inline text-xs text-amber-300/90 font-medium ml-1">${entry.pattern}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[11px] text-emerald-200/50 hidden xs:inline">${entry.time}</span>
+                            <span class="text-xs font-semibold text-amber-300 bg-black/35 px-2 py-0.5 rounded">
+                                Summe: ${entry.sum}
+                            </span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            /**
+             * Zeigt eine dezente Statusmeldung oberhalb des Spieltisches an
+             */
+            function updateStatusMessage(text, type = 'info') {
+                statusMessageEl.textContent = text;
+                if (type === 'warning') {
+                    statusMessageEl.className = 'text-xs sm:text-sm font-medium px-3.5 py-1 rounded-full bg-amber-950/80 text-amber-200 border border-amber-400/50 transition-all duration-300';
+                } else {
+                    statusMessageEl.className = 'text-xs sm:text-sm font-medium px-3.5 py-1 rounded-full bg-black/30 text-emerald-100/90 border border-white/10 transition-all duration-300';
+                }
+            }
+
+            // --- Event Listener ---
+
+            // Würfelanzahl-Buttons (1 bis 5)
+            countBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const count = parseInt(btn.dataset.count, 10);
+                    setDiceCount(count);
+                });
+            });
+
+            // Haupt-Würfel-Button
+            rollBtn.addEventListener('click', rollDice);
+
+            // Alle freigeben Button
+            unlockAllBtn.addEventListener('click', unlockAllDice);
+
+            // Sound Ein/Aus
+            soundToggleBtn.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                if (state.soundEnabled) {
+                    soundIconOn.classList.remove('hidden');
+                    soundIconOff.classList.add('hidden');
+                    soundLabel.textContent = 'Ton an';
+                    playLockTick(true);
+                    updateStatusMessage('Soundeffekte aktiviert.');
+                } else {
+                    soundIconOn.classList.add('hidden');
+                    soundIconOff.classList.remove('hidden');
+                    soundLabel.textContent = 'Ton aus';
+                    updateStatusMessage('Soundeffekte stummgeschaltet.');
+                }
+            });
+
+            // Verlauf löschen
+            clearHistoryBtn.addEventListener('click', () => {
+                state.history = [];
+                state.rollCount = 0;
+                renderHistory();
+                updateStatusMessage('Wurf-Verlauf wurde geleert.');
+            });
+
+            // Tastatursteuerung: Leertaste zum Würfeln, Tasten 1–5 für Würfelanzahl
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') {
+                    e.preventDefault();
+                    rollDice();
+                } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code) && !e.ctrlKey && !e.metaKey) {
+                    const num = parseInt(e.key, 10);
+                    setDiceCount(num);
+                }
+            });
+
+            // --- Spielstart initialisieren ---
+            setDiceCount(5);
+        });
+    </script>
+</body>
+</html>
