@@ -1,0 +1,2589 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Würfel-Salon – Mehrspieler & Klassiker</title>
+    <style>
+        /* ==========================================================================
+           1. CSS-Variablen, Tisch-Themes & Basis-Reset (100% autark ohne CDN)
+           ========================================================================== */
+        :root {
+            --dice-size: 88px;
+            --dice-half: 44px;
+            --ivory-light: #fdfbf7;
+            --ivory-mid: #f3ece0;
+            --ivory-dark: #dfd3be;
+            --pip-color: #1c1917;
+            --pip-red: #b91c1c;
+            
+            /* Standard-Theme: Smaragd-Filz */
+            --bg-center: #194d38;
+            --bg-mid: #113829;
+            --bg-edge: #081c14;
+            --panel-bg: rgba(8, 28, 20, 0.76);
+            --panel-border: rgba(212, 175, 55, 0.28);
+            --accent: #eab308;
+            --accent-hover: #facc15;
+            --accent-dark: #ca8a04;
+            --accent-text: #1c1917;
+            --text-main: #f8fafc;
+            --text-muted: #a7f3d0;
+            --slot-bg: rgba(0, 0, 0, 0.22);
+        }
+
+        /* Theme: Mitternachtsblau */
+        body.theme-blue {
+            --bg-center: #1e3a5f;
+            --bg-mid: #132640;
+            --bg-edge: #091322;
+            --panel-bg: rgba(11, 23, 42, 0.78);
+            --panel-border: rgba(96, 165, 250, 0.32);
+            --accent: #38bdf8;
+            --accent-hover: #7dd3fc;
+            --accent-dark: #0284c7;
+            --accent-text: #082f49;
+            --text-main: #f8fafc;
+            --text-muted: #bae6fd;
+        }
+
+        /* Theme: Klassisches Mahagoni-Holz */
+        body.theme-wood {
+            --bg-center: #5c3324;
+            --bg-mid: #3e2016;
+            --bg-edge: #21100a;
+            --panel-bg: rgba(36, 17, 11, 0.8);
+            --panel-border: rgba(245, 158, 11, 0.35);
+            --accent: #f59e0b;
+            --accent-hover: #fbbf24;
+            --accent-dark: #b45309;
+            --accent-text: #1c1917;
+            --text-main: #fef3c7;
+            --text-muted: #fde68a;
+        }
+
+        @media (max-width: 540px) {
+            :root {
+                --dice-size: 68px;
+                --dice-half: 34px;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: radial-gradient(circle at 50% 35%, var(--bg-center) 0%, var(--bg-mid) 55%, var(--bg-edge) 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.4s ease;
+        }
+
+        /* Subtile Filz-/Holz-Textur */
+        .table-texture {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.045;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            z-index: 0;
+        }
+
+        .serif-title {
+            font-family: Georgia, "Times New Roman", serif;
+        }
+
+        /* ==========================================================================
+           2. Layout & Panels
+           ========================================================================== */
+        .app-wrapper {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 12px 16px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            flex: 1;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--panel-border);
+            border-radius: 16px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        /* Top-Header */
+        .top-bar {
+            padding: 12px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: rgba(234, 179, 8, 0.16);
+            border: 1px solid var(--panel-border);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .brand h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: #fff;
+        }
+
+        .brand-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            opacity: 0.85;
+        }
+
+        .toolbar-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Buttons & Inputs */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 13px;
+            border-radius: 11px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(0, 0, 0, 0.32);
+            color: var(--text-main);
+            transition: all 0.16s ease;
+            white-space: nowrap;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: var(--panel-border);
+            transform: translateY(-1px);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        .btn-accent {
+            background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent-dark) 100%);
+            color: var(--accent-text);
+            border: none;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+
+        .btn-accent:hover:not(:disabled) {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+
+        .btn-lg {
+            padding: 13px 26px;
+            font-size: 1rem;
+            border-radius: 14px;
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            border-radius: 8px;
+        }
+
+        .btn.active-pill {
+            background: var(--accent);
+            color: var(--accent-text);
+            border-color: var(--accent);
+            font-weight: 700;
+        }
+
+        select.ui-select {
+            background: rgba(0, 0, 0, 0.42);
+            color: var(--text-main);
+            border: 1px solid var(--panel-border);
+            padding: 7px 11px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            outline: none;
+        }
+
+        select.ui-select option {
+            background: #18181b;
+            color: #fff;
+        }
+
+        /* ==========================================================================
+           3. Spielmodus-Leiste & Mehrspieler-Anzeigetafel
+           ========================================================================== */
+        .mode-bar {
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .mode-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .players-bar {
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .players-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .player-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 8px;
+        }
+
+        .player-card {
+            position: relative;
+            padding: 9px 11px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .player-card.active-turn {
+            background: rgba(234, 179, 8, 0.14);
+            border: 2px solid var(--accent);
+            box-shadow: 0 0 16px rgba(234, 179, 8, 0.2);
+        }
+
+        .player-card.leader {
+            border-color: rgba(52, 211, 153, 0.55);
+        }
+
+        .player-name-input {
+            background: transparent;
+            border: none;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.25);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            width: 100%;
+            padding: 1px 2px;
+            outline: none;
+        }
+
+        .player-name-input:focus {
+            border-bottom-color: var(--accent);
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 4px;
+        }
+
+        .player-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .player-score-val {
+            font-weight: 800;
+            font-size: 0.95rem;
+            color: var(--accent);
+        }
+
+        .turn-indicator {
+            position: absolute;
+            top: -8px;
+            right: 8px;
+            background: var(--accent);
+            color: var(--accent-text);
+            font-size: 0.65rem;
+            font-weight: 800;
+            padding: 1px 7px;
+            border-radius: 99px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        /* ==========================================================================
+           4. Haupt-Spieltisch (3D-Würfelbereich + Seitliches Wertungsblatt)
+           ========================================================================== */
+        .main-workspace {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+            align-items: start;
+        }
+
+        .main-workspace.with-sidebar {
+            grid-template-columns: 1fr 340px;
+        }
+
+        @media (max-width: 920px) {
+            .main-workspace.with-sidebar {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .table-arena {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* Status-Banner */
+        .status-pill {
+            padding: 6px 16px;
+            border-radius: 99px;
+            background: rgba(0, 0, 0, 0.36);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 0.84rem;
+            font-weight: 500;
+            color: var(--text-main);
+            text-align: center;
+            max-width: 100%;
+        }
+
+        .status-pill.highlight {
+            border-color: var(--accent);
+            background: rgba(234, 179, 8, 0.16);
+            color: #fef08a;
+        }
+
+        /* Schnell-Sortier-Leiste */
+        .arrange-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            width: 100%;
+            padding-bottom: 4px;
+        }
+
+        .arrange-label {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            opacity: 0.85;
+            margin-right: 2px;
+        }
+
+        /* Ablagezonen: "Gehalten / Sicher" oben & "Wurf-Tisch" unten */
+        .dice-zones-wrapper {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .zone-box {
+            width: 100%;
+            border-radius: 16px;
+            padding: 10px 12px 14px;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .zone-held {
+            background: rgba(234, 179, 8, 0.06);
+            border: 1.5px dashed rgba(234, 179, 8, 0.35);
+            min-height: 118px;
+        }
+
+        .zone-held.drag-over {
+            background: rgba(234, 179, 8, 0.16);
+            border-color: var(--accent);
+            box-shadow: inset 0 0 20px rgba(234, 179, 8, 0.18);
+        }
+
+        .zone-free {
+            background: var(--slot-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.08);
+            min-height: 145px;
+        }
+
+        .zone-free.drag-over {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .zone-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 700;
+            color: var(--text-muted);
+            opacity: 0.8;
+            margin-bottom: 6px;
+            padding: 0 4px;
+        }
+
+        /* 3D-Bühne */
+        .dice-stage {
+            perspective: 1100px;
+            perspective-origin: 50% 45%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            min-height: calc(var(--dice-size) + 26px);
+            position: relative;
+        }
+
+        /* ==========================================================================
+           5. Echte 3D-CSS-Würfel, Schatten, Drag & Drop und Mäxchen-Becher
+           ========================================================================== */
+        .dice-slot {
+            position: relative;
+            width: calc(var(--dice-size) + 22px);
+            height: calc(var(--dice-size) + 28px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            border-radius: 14px;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s;
+        }
+
+        .dice-slot:active {
+            cursor: grabbing;
+        }
+
+        .dice-slot:hover:not(.rolling) {
+            transform: translateY(-4px);
+        }
+
+        .dice-slot.dragging {
+            opacity: 0.45;
+            transform: scale(0.95);
+        }
+
+        .dice-slot.drop-target {
+            background: rgba(234, 179, 8, 0.22);
+            outline: 2px dashed var(--accent);
+        }
+
+        .dice-slot.swap-selected {
+            background: rgba(56, 189, 248, 0.22);
+            outline: 2px solid #38bdf8;
+        }
+
+        /* Bodenschatten */
+        .dice-shadow {
+            position: absolute;
+            bottom: 4px;
+            width: calc(var(--dice-size) * 0.9);
+            height: 15px;
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.68) 0%, rgba(0, 0, 0, 0) 72%);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .dice-slot.rolling .dice-shadow {
+            animation: shadowBounce 0.85s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        @keyframes shadowBounce {
+            0% { transform: scale(1); opacity: 0.68; }
+            35% { transform: scale(0.48); opacity: 0.25; }
+            68% { transform: scale(0.88); opacity: 0.58; }
+            84% { transform: scale(0.72); opacity: 0.42; }
+            100% { transform: scale(1); opacity: 0.68; }
+        }
+
+        /* Sprung-Wrapper */
+        .dice-jumper {
+            width: var(--dice-size);
+            height: var(--dice-size);
+            transform-style: preserve-3d;
+        }
+
+        .dice-slot.rolling .dice-jumper {
+            animation: diceJump 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        @keyframes diceJump {
+            0% { transform: translateY(0) scale(1); }
+            32% { transform: translateY(-64px) scale(1.12); }
+            65% { transform: translateY(0) scale(1); }
+            80% { transform: translateY(-15px) scale(1.03); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        /* 3D-Cube */
+        .cube {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.85s cubic-bezier(0.18, 0.89, 0.32, 1.12);
+        }
+
+        .cube::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            background: #d6c7b2;
+            transform: translateZ(0);
+            border-radius: 12%;
+        }
+
+        .face {
+            position: absolute;
+            width: var(--dice-size);
+            height: var(--dice-size);
+            background: radial-gradient(circle at 35% 30%, var(--ivory-light) 0%, var(--ivory-mid) 65%, var(--ivory-dark) 100%);
+            border-radius: 18%;
+            box-shadow:
+                inset 0 0 9px rgba(139, 115, 85, 0.25),
+                inset 2px 2px 4px rgba(255, 255, 255, 0.9),
+                inset -2px -2px 5px rgba(120, 98, 70, 0.3),
+                0 0 1px rgba(0, 0, 0, 0.45);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            padding: 15%;
+            gap: 4%;
+            backface-visibility: hidden;
+        }
+
+        .face-1 { transform: rotateY(0deg) translateZ(var(--dice-half)); }
+        .face-6 { transform: rotateY(180deg) translateZ(var(--dice-half)); }
+        .face-2 { transform: rotateY(-90deg) translateZ(var(--dice-half)); }
+        .face-5 { transform: rotateY(90deg) translateZ(var(--dice-half)); }
+        .face-3 { transform: rotateX(-90deg) translateZ(var(--dice-half)); }
+        .face-4 { transform: rotateX(90deg) translateZ(var(--dice-half)); }
+
+        .pip {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #44403c 0%, var(--pip-color) 70%);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 1px 1px rgba(255, 255, 255, 0.7);
+            align-self: center;
+            justify-self: center;
+            transform: scale(0.84);
+        }
+
+        .face-1 .pip {
+            background: radial-gradient(circle at 35% 35%, #ef4444 0%, var(--pip-red) 75%);
+            transform: scale(1.08);
+        }
+
+        .pip-tl { grid-area: 1 / 1; }
+        .pip-tr { grid-area: 1 / 3; }
+        .pip-ml { grid-area: 2 / 1; }
+        .pip-mc { grid-area: 2 / 2; }
+        .pip-mr { grid-area: 2 / 3; }
+        .pip-bl { grid-area: 3 / 1; }
+        .pip-br { grid-area: 3 / 3; }
+
+        /* Gehaltener Würfel */
+        .dice-slot.locked .face {
+            box-shadow:
+                inset 0 0 10px rgba(212, 175, 55, 0.45),
+                0 0 0 3px var(--accent),
+                0 0 16px rgba(234, 179, 8, 0.45);
+        }
+
+        .lock-badge {
+            position: absolute;
+            top: -5px;
+            right: 2px;
+            background: linear-gradient(135deg, #f59e0b, #b45309);
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 99px;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            opacity: 0;
+            transform: scale(0.75);
+            transition: all 0.18s ease;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .dice-slot.locked .lock-badge {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Positions-Badge & Mini-Tausch-Pfeile für Touch/Klick-Sortierung */
+        .die-controls-mini {
+            position: absolute;
+            bottom: -6px;
+            display: flex;
+            gap: 3px;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 15;
+        }
+
+        .dice-slot:hover .die-controls-mini,
+        .dice-slot:focus-within .die-controls-mini {
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            .die-controls-mini {
+                opacity: 0.92;
+            }
+        }
+
+        .mini-move-btn {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 23, 42, 0.88);
+            color: #fff;
+            font-size: 0.68rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .mini-move-btn:hover {
+            background: var(--accent);
+            color: var(--accent-text);
+        }
+
+        /* Mäxchen-Becher (Verdecken / Aufdecken) */
+        .cup-cover {
+            position: absolute;
+            inset: 4px;
+            border-radius: 14px;
+            background: linear-gradient(145deg, #4a2511 0%, #2b1408 60%, #1c0c04 100%);
+            border: 2px solid #d4af37;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75), inset 0 2px 10px rgba(255, 255, 255, 0.15);
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: #fef3c7;
+            text-align: center;
+            padding: 12px;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .cup-cover.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-16px) scale(0.96);
+        }
+
+        /* ==========================================================================
+           6. Auswertungs-Box, Aktions-Buttons & Kniffel-Wertungsblatt
+           ========================================================================== */
+        .summary-box {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 12px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .score-big {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: var(--accent);
+            line-height: 1;
+        }
+
+        .pip-pills {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .pip-pill {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .pip-pill.locked {
+            border-color: var(--accent);
+            background: rgba(234, 179, 8, 0.2);
+            color: #fef08a;
+        }
+
+        .eval-badge {
+            padding: 6px 12px;
+            border-radius: 10px;
+            background: rgba(234, 179, 8, 0.18);
+            border: 1px solid rgba(234, 179, 8, 0.45);
+            color: #fef08a;
+            font-weight: 700;
+            font-size: 0.88rem;
+        }
+
+        .action-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        /* Kniffel / Yahtzee Kompakt-Tabelle */
+        .scorecard-panel {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 680px;
+            overflow-y: auto;
+        }
+
+        .scorecard-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+        }
+
+        .scorecard-table th,
+        .scorecard-table td {
+            padding: 6px 6px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: center;
+        }
+
+        .scorecard-table th:first-child,
+        .scorecard-table td:first-child {
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .score-cell-btn {
+            width: 100%;
+            padding: 4px 2px;
+            border-radius: 6px;
+            border: 1px dashed rgba(234, 179, 8, 0.5);
+            background: rgba(234, 179, 8, 0.12);
+            color: #fef08a;
+            font-weight: 700;
+            font-size: 0.76rem;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .score-cell-btn:hover {
+            background: var(--accent);
+            color: var(--accent-text);
+            border-style: solid;
+        }
+
+        .score-cell-filled {
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .score-row-summary {
+            background: rgba(255, 255, 255, 0.06);
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        /* ==========================================================================
+           7. Historie & Modal für Spielregeln
+           ========================================================================== */
+        .history-panel {
+            padding: 12px 16px;
+        }
+
+        .history-list {
+            max-height: 115px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 10px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.26);
+            font-size: 0.78rem;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.hidden {
+            display: none;
+        }
+
+        .modal-box {
+            max-width: 540px;
+            width: 100%;
+            padding: 22px;
+            max-height: 85vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .modal-box h2 {
+            font-size: 1.25rem;
+            color: var(--accent);
+        }
+
+        .modal-box p, .modal-box li {
+            font-size: 0.88rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+        }
+
+        .modal-box ul {
+            padding-left: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="table-texture"></div>
+
+    <div class="app-wrapper">
+        <!-- =====================================================================
+             KOPFZEILE: Titel, Tisch-Theme, Ton & Vollbild
+             ===================================================================== -->
+        <header class="panel top-bar">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="3" ry="3"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"></circle>
+                        <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"></circle>
+                        <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+                        <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"></circle>
+                        <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"></circle>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="serif-title">3D Würfel-Salon</h1>
+                    <div class="brand-sub">Drag &amp; Drop Anordnung • 1–6 Spieler • Klassische Würfelspiele</div>
+                </div>
+            </div>
+
+            <div class="toolbar-group">
+                <!-- Tisch-Theme Auswahl -->
+                <select id="themeSelect" class="ui-select" aria-label="Tischfarbe wählen" title="Tisch-Theme wechseln">
+                    <option value="emerald">Tisch: Smaragd-Filz</option>
+                    <option value="blue">Tisch: Mitternachtsblau</option>
+                    <option value="wood">Tisch: Mahagoni-Holz</option>
+                </select>
+
+                <!-- Regel-Hilfe Button -->
+                <button type="button" id="rulesBtn" class="btn" title="Spielregeln & Steuerung anzeigen">
+                    <span>? Regeln</span>
+                </button>
+
+                <!-- Ton Ein/Aus -->
+                <button type="button" id="soundBtn" class="btn" title="Soundeffekte ein-/ausschalten">
+                    <span id="soundBtnText">🔊 Ton an</span>
+                </button>
+
+                <!-- Vollbild -->
+                <button type="button" id="fullscreenBtn" class="btn" title="Vollbildmodus umschalten">
+                    <span>⛶ Vollbild</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- =====================================================================
+             SPIELMODUS-LEISTE & WÜRFELANZAHL (bei Freiem Würfeln)
+             ===================================================================== -->
+        <section class="panel mode-bar" aria-label="Spielmodus auswählen">
+            <div class="mode-tabs" id="modeTabs">
+                <button type="button" class="btn active-pill" data-mode="free">🎲 Freies Würfeln</button>
+                <button type="button" class="btn" data-mode="poker">🃏 Würfelpoker</button>
+                <button type="button" class="btn" data-mode="421">🇫🇷 421</button>
+                <button type="button" class="btn" data-mode="kniffel">📋 Kniffel</button>
+                <button type="button" class="btn" data-mode="maexchen">🍺 Mäxchen</button>
+            </div>
+
+            <!-- Würfelanzahl-Wähler (nur im freien Modus aktiv) -->
+            <div id="freeDiceCountGroup" class="toolbar-group">
+                <span style="font-size:0.78rem; color:var(--text-muted); font-weight:600;">Würfel:</span>
+                <button type="button" class="btn btn-sm dice-count-btn" data-count="1">1</button>
+                <button type="button" class="btn btn-sm dice-count-btn" data-count="2">2</button>
+                <button type="button" class="btn btn-sm dice-count-btn" data-count="3">3</button>
+                <button type="button" class="btn btn-sm dice-count-btn" data-count="4">4</button>
+                <button type="button" class="btn btn-sm dice-count-btn active-pill" data-count="5">5</button>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             MEHRSPIELER-LEISTE (1 bis 6 Personen mit editierbaren Namen)
+             ===================================================================== -->
+        <section class="panel players-bar" aria-label="Spielerübersicht">
+            <div class="players-header">
+                <div class="toolbar-group">
+                    <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Spieleranzahl:</span>
+                    <button type="button" class="btn btn-sm player-count-btn active-pill" data-pcount="1">1</button>
+                    <button type="button" class="btn btn-sm player-count-btn" data-pcount="2">2</button>
+                    <button type="button" class="btn btn-sm player-count-btn" data-pcount="3">3</button>
+                    <button type="button" class="btn btn-sm player-count-btn" data-pcount="4">4</button>
+                    <button type="button" class="btn btn-sm player-count-btn" data-pcount="5">5</button>
+                    <button type="button" class="btn btn-sm player-count-btn" data-pcount="6">6</button>
+                </div>
+
+                <div class="toolbar-group">
+                    <span id="roundInfoBadge" style="font-size:0.78rem; font-weight:700; color:var(--accent); background:rgba(0,0,0,0.3); padding:4px 10px; border-radius:8px;">
+                        Runde 1 • Zug 1
+                    </span>
+                    <button type="button" id="resetGameBtn" class="btn btn-sm" title="Punkte & Runde zurücksetzen">
+                        ↺ Partie neu starten
+                    </button>
+                </div>
+            </div>
+
+            <div id="playerGrid" class="player-grid"></div>
+        </section>
+
+        <!-- =====================================================================
+             HAUPTBEREICH: 3D-Spieltisch + Optionales Kniffel-Wertungsblatt
+             ===================================================================== -->
+        <div id="mainWorkspace" class="main-workspace">
+            <main class="panel table-arena">
+                <!-- Status- & Zuganzeige -->
+                <div id="statusBanner" class="status-pill">
+                    Spieler 1 ist am Zug – klicke auf „Würfeln“ oder drücke die Leertaste.
+                </div>
+
+                <!-- Schnell-Sortier- & Anordnungs-Buttons -->
+                <div class="arrange-toolbar">
+                    <span class="arrange-label">Anordnen:</span>
+                    <button type="button" id="sortAscBtn" class="btn btn-sm" title="Würfel aufsteigend von 1 bis 6 sortieren">
+                        ↑ 1→6 Sortieren
+                    </button>
+                    <button type="button" id="sortFreqBtn" class="btn btn-sm" title="Gleiche Augenzahlen (Paare, Drillinge) nebeneinander gruppieren">
+                        ❖ Nach Häufigkeit
+                    </button>
+                    <button type="button" id="sortHeldTopBtn" class="btn btn-sm" title="Alle gehaltenen Würfel nach vorne/oben sortieren">
+                        🔒 Gehaltene nach oben
+                    </button>
+                    <button type="button" id="swapModeBtn" class="btn btn-sm" title="Zwei Würfel nacheinander antippen, um ihre Plätze zu tauschen">
+                        ⇄ Klick-Tausch: Aus
+                    </button>
+                </div>
+
+                <!-- Zwei-Zonen-Würfeltisch (Gehalten-Ablage oben + Aktiver Wurf-Tisch unten) -->
+                <div class="dice-zones-wrapper">
+                    <!-- Obere Ablage: Gehalten / Sicher -->
+                    <div id="heldZoneBox" class="zone-box zone-held">
+                        <div class="zone-header">
+                            <span>🔒 Gehaltene Würfel (hierher ziehen oder Würfel anklicken)</span>
+                            <span id="heldCountLabel">0 gehalten</span>
+                        </div>
+                        <div id="heldDiceStage" class="dice-stage" style="min-height: calc(var(--dice-size) + 12px);"></div>
+                    </div>
+
+                    <!-- Untere Fläche: Freie Würfel zum Rollen -->
+                    <div id="freeZoneBox" class="zone-box zone-free">
+                        <div class="zone-header">
+                            <span>🎲 Aktiver Wurf-Tisch (zum Neuordnen ziehen • zum Sperren klicken)</span>
+                            <span id="rollsLeftLabel">Würfe: unbegrenzt</span>
+                        </div>
+                        <div id="freeDiceStage" class="dice-stage"></div>
+
+                        <!-- Mäxchen-Becher zum Verdecken beim Weitergeben -->
+                        <div id="maexchenCup" class="cup-cover hidden">
+                            <div style="font-size:1.8rem;">🥤</div>
+                            <div style="font-weight:700; font-size:1rem;">Becher ist verdeckt!</div>
+                            <div style="font-size:0.78rem; opacity:0.85; max-width:300px;">
+                                Gib das Gerät weiter oder sage deinen Wert an. Der nächste Spieler kann „Aufdecken“ (anzweifeln) oder selbst würfeln.
+                            </div>
+                            <button type="button" id="revealCupBtn" class="btn btn-accent btn-sm" style="margin-top:4px;">
+                                👁 Becher aufdecken
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aktuelle Auswertung -->
+                <div class="summary-box">
+                    <div style="display:flex; align-items:center; gap:16px;">
+                        <div>
+                            <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">Summe</div>
+                            <div id="totalScoreDisplay" class="score-big serif-title">0</div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); margin-bottom:4px;">Einzelwerte</div>
+                            <div id="pipPillsContainer" class="pip-pills"></div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                        <span style="font-size:0.7rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">Wertung / Kombination</span>
+                        <div id="evalBadge" class="eval-badge">Bereit zum Würfeln</div>
+                    </div>
+                </div>
+
+                <!-- Haupt-Aktionsleiste -->
+                <div class="action-row">
+                    <button type="button" id="rollBtn" class="btn btn-accent btn-lg">
+                        <span>🎲 Würfeln</span>
+                    </button>
+
+                    <button type="button" id="unlockAllBtn" class="btn" disabled>
+                        <span>🔓 Alle freigeben</span>
+                    </button>
+
+                    <!-- Spezieller Button für Mäxchen: Verdecken / Weitergeben -->
+                    <button type="button" id="coverCupBtn" class="btn hidden">
+                        <span>🥤 Verdecken &amp; Weitergeben</span>
+                    </button>
+
+                    <!-- Zug beenden / Nächster Spieler -->
+                    <button type="button" id="endTurnBtn" class="btn" style="border-color:var(--accent);">
+                        <span>⏭ Zug werten &amp; Nächster Spieler</span>
+                    </button>
+                </div>
+            </main>
+
+            <!-- Seitliches Wertungsblatt für Kniffel / Yahtzee-Kompakt -->
+            <aside id="kniffelSidebar" class="panel scorecard-panel hidden" aria-label="Kniffel Wertungsblatt">
+                <div style="display:flex; align-items:center; justify-content:space-between;">
+                    <h2 class="serif-title" style="font-size:1.05rem; color:var(--accent);">📋 Kniffel-Block</h2>
+                    <span style="font-size:0.72rem; color:var(--text-muted);">Kategorie zum Eintragen wählen</span>
+                </div>
+                <table class="scorecard-table" id="kniffelTable"></table>
+            </aside>
+        </div>
+
+        <!-- =====================================================================
+             FUSSZEILE: Wurf- & Runden-Historie
+             ===================================================================== -->
+        <footer class="panel history-panel">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted);">
+                    🕒 Spielverlauf (<span id="historyCount">0</span>)
+                </span>
+                <button type="button" id="clearHistoryBtn" class="btn btn-sm">Verlauf löschen</button>
+            </div>
+            <div id="historyList" class="history-list">
+                <div style="font-size:0.78rem; opacity:0.6; padding:6px;">Noch keine Würfe aufgezeichnet.</div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =========================================================================
+         MODAL: Spielregeln & Steuerungserklärung
+         ========================================================================= -->
+    <div id="rulesModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+        <div class="panel modal-box">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+                <h2 id="rulesModalTitle" class="serif-title">Spielregeln &amp; Bedienung</h2>
+                <button type="button" id="closeRulesBtn" class="btn btn-sm">✕ Schließen</button>
+            </div>
+            <div id="rulesModalContent"></div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ==========================================================================
+     * 3D Würfel-Salon – Vollständige Mehrspieler- & Spiele-Engine
+     * ==========================================================================
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+        // ----------------------------------------------------------------------
+        // 1. Spielkonfigurationen & Regeltexte
+        // ----------------------------------------------------------------------
+        const GAME_MODES = {
+            free: {
+                id: 'free',
+                name: 'Freies Würfeln',
+                diceCount: 5,
+                maxRolls: Infinity,
+                allowLocking: true,
+                rulesHtml: `
+                    <p><strong>Freies Würfeln (1–5 Würfel):</strong> Ideal für eigene Brettspiele, Entscheidungen oder lockeres Würfeln in der Runde.</p>
+                    <ul>
+                        <li><strong>Anordnen:</strong> Ziehe Würfel per Drag &amp; Drop an eine andere Position, nutze die Pfeil-Buttons unter einem Würfel oder aktiviere den <em>Klick-Tausch</em>.</li>
+                        <li><strong>Halten/Sperren:</strong> Klicke auf einen Würfel oder ziehe ihn in die obere Ablage <em>„Gehaltene Würfel“</em>, damit er beim nächsten Wurf liegen bleibt.</li>
+                        <li><strong>Punkte:</strong> Beim Klick auf <em>„Zug werten &amp; Nächster Spieler“</em> wird deine aktuelle Augensumme deinem Punktekonto gutgeschrieben.</li>
+                    </ul>
+                `
+            },
+            poker: {
+                id: 'poker',
+                name: 'Würfelpoker',
+                diceCount: 5,
+                maxRolls: 3,
+                allowLocking: true,
+                rulesHtml: `
+                    <p><strong>Würfelpoker (5 Würfel, max. 3 Würfe pro Zug):</strong> Bildet die stärkste Poker-Hand!</p>
+                    <ul>
+                        <li>Jeder Spieler hat bis zu <strong>3 Würfe</strong>. Nach jedem Wurf kannst du beliebige Würfel halten/sperren und die restlichen neu würfeln.</li>
+                        <li><strong>Rangfolge (von stark nach schwach):</strong><br>
+                            1. <em>Five of a Kind</em> (5 Gleiche) • 2. <em>Four of a Kind</em> (Vierling) • 3. <em>Full House</em> (Drilling + Paar) • 4. <em>Große Straße</em> (2-3-4-5-6) • 5. <em>Kleine Straße</em> (1-2-3-4-5) • 6. <em>Drilling</em> • 7. <em>Zwei Paare</em> • 8. <em>Ein Paar</em> • 9. <em>Höchste Karte</em>.</li>
+                        <li>Am Ende jeder Runde erhält der Spieler mit der besten Hand <strong>+1 Rundenpunkt</strong> (bei Gleichstand alle Führenden).</li>
+                    </ul>
+                `
+            },
+            '421': {
+                id: '421',
+                name: '421',
+                diceCount: 3,
+                maxRolls: 3,
+                allowLocking: true,
+                rulesHtml: `
+                    <p><strong>421 (3 Würfel, max. 3 Würfe):</strong> Der französische Kneipen-Klassiker mit 3 Würfeln!</p>
+                    <ul>
+                        <li><strong>Wurf-Limit durch Startspieler:</strong> Der erste Spieler einer Runde legt mit 1 bis 3 Würfen fest, wie viele Würfe alle anderen Spieler in dieser Runde maximal machen dürfen.</li>
+                        <li><strong>Wertung &amp; Punktewerte:</strong><br>
+                            • <strong>4-2-1</strong> (höchster Wurf): <strong>10 Pkt.</strong><br>
+                            • <strong>1-1-1</strong> (Drei Einsen): <strong>7 Pkt.</strong><br>
+                            • <strong>6-1-1</strong> oder <strong>6-6-6</strong>: <strong>6 Pkt.</strong> (analog 5er = 5 Pkt., 4er = 4 Pkt., 3er = 3 Pkt., 2er = 2 Pkt.)<br>
+                            • <strong>Straßen</strong> (4-5-6, 3-4-5, 2-3-4, 1-2-3): <strong>2 Pkt.</strong><br>
+                            • <strong>Nenette</strong> (2-2-1, niedrigster Wurf): <strong>0 Pkt.</strong><br>
+                            • Alle anderen Kombinationen: <strong>1 Pkt.</strong> (sortiert nach höchster Ziffer).</li>
+                        <li>Der beste Wurf der Runde gewinnt die Punktzahl seines Wurfs (oder der schlechteste verliert in der klassischen Variante – hier sammelt der Rundensieger die Wertungspunkte!).</li>
+                    </ul>
+                `
+            },
+            kniffel: {
+                id: 'kniffel',
+                name: 'Kniffel',
+                diceCount: 5,
+                maxRolls: 3,
+                allowLocking: true,
+                rulesHtml: `
+                    <p><strong>Kniffel / Yahtzee-Kompakt (5 Würfel, max. 3 Würfe):</strong> Fülle alle 13 Kategorien auf dem Wertungsblock!</p>
+                    <ul>
+                        <li>Du hast bis zu <strong>3 Würfe</strong> pro Zug und kannst Würfel beliebig sperren und sortieren.</li>
+                        <li>Klicke rechts (bzw. unten auf Mobilgeräten) auf ein freies Feld in deiner Spalte im <strong>Kniffel-Block</strong>, um deine Punkte einzutragen und den Zug zu beenden.</li>
+                        <li><strong>Oberer Bonus:</strong> Erreichst du bei Einsern bis Sechsern mindestens <strong>63 Punkte</strong>, gibt es <strong>+35 Bonuspunkte</strong>!</li>
+                    </ul>
+                `
+            },
+            maexchen: {
+                id: 'maexchen',
+                name: 'Mäxchen',
+                diceCount: 2,
+                maxRolls: 1,
+                allowLocking: false,
+                rulesHtml: `
+                    <p><strong>Mäxchen / Mia (2 Würfel):</strong> Das berühmte Bluff- und Würfelspiel!</p>
+                    <ul>
+                        <li>Die höhere Augenzahl bildet immer die Zehnerstelle, die niedrigere die Einerstelle (z. B. 4 und 2 = <strong>42</strong>).</li>
+                        <li><strong>Rangfolge (von hoch nach tief):</strong><br>
+                            <strong>21 (Mäxchen!)</strong> &gt; Pasch 66 &gt; 55 &gt; 44 &gt; 33 &gt; 22 &gt; 11 &gt; 65 &gt; 64 &gt; 63 &gt; 62 &gt; 61 &gt; 54 &gt; ... &gt; <strong>31</strong>.</li>
+                        <li><strong>Bluff-Funktion:</strong> Nach dem Würfeln kannst du auf <em>„Verdecken &amp; Weitergeben“</em> klicken, deinem Nachbarn einen beliebigen (höheren) Wert ansagen und das Gerät weiterreichen. Der nächste Spieler kann aufdecken (anzweifeln) oder selbst neu würfeln!</li>
+                    </ul>
+                `
+            }
+        };
+
+        const KNIFFEL_CATEGORIES = [
+            { id: 'ones', label: 'Einser (1)', section: 'upper' },
+            { id: 'twos', label: 'Zweier (2)', section: 'upper' },
+            { id: 'threes', label: 'Dreier (3)', section: 'upper' },
+            { id: 'fours', label: 'Vierer (4)', section: 'upper' },
+            { id: 'fives', label: 'Fünfer (5)', section: 'upper' },
+            { id: 'sixes', label: 'Sechser (6)', section: 'upper' },
+            { id: 'threeKind', label: 'Dreierpasch', section: 'lower' },
+            { id: 'fourKind', label: 'Viererpasch', section: 'lower' },
+            { id: 'fullHouse', label: 'Full House (25)', section: 'lower' },
+            { id: 'smallStraight', label: 'Kl. Straße (30)', section: 'lower' },
+            { id: 'largeStraight', label: 'Gr. Straße (40)', section: 'lower' },
+            { id: 'kniffel', label: 'Kniffel (50)', section: 'lower' },
+            { id: 'chance', label: 'Chance', section: 'lower' }
+        ];
+
+        // ----------------------------------------------------------------------
+        // 2. Zentraler Anwendungszustand
+        // ----------------------------------------------------------------------
+        const state = {
+            mode: 'free',
+            freeDiceCount: 5,
+            playerCount: 2,
+            players: [],
+            currentPlayerIdx: 0,
+            roundNumber: 1,
+            rollsThisTurn: 0,
+            roundMaxRollsOverride: null, // Für 421: Startspieler bestimmt max. Würfe der Runde
+            dice: [], // { uid, value, locked, rotX, rotY }
+            isRolling: false,
+            soundEnabled: true,
+            swapMode: false,
+            selectedSwapUid: null,
+            draggedUid: null,
+            cupCovered: false,
+            history: []
+        };
+
+        // ----------------------------------------------------------------------
+        // 3. DOM-Referenzen
+        // ----------------------------------------------------------------------
+        const el = {
+            themeSelect: document.getElementById('themeSelect'),
+            rulesBtn: document.getElementById('rulesBtn'),
+            rulesModal: document.getElementById('rulesModal'),
+            rulesModalTitle: document.getElementById('rulesModalTitle'),
+            rulesModalContent: document.getElementById('rulesModalContent'),
+            closeRulesBtn: document.getElementById('closeRulesBtn'),
+            soundBtn: document.getElementById('soundBtn'),
+            soundBtnText: document.getElementById('soundBtnText'),
+            fullscreenBtn: document.getElementById('fullscreenBtn'),
+            modeTabs: document.getElementById('modeTabs'),
+            freeDiceCountGroup: document.getElementById('freeDiceCountGroup'),
+            playerGrid: document.getElementById('playerGrid'),
+            roundInfoBadge: document.getElementById('roundInfoBadge'),
+            resetGameBtn: document.getElementById('resetGameBtn'),
+            mainWorkspace: document.getElementById('mainWorkspace'),
+            statusBanner: document.getElementById('statusBanner'),
+            sortAscBtn: document.getElementById('sortAscBtn'),
+            sortFreqBtn: document.getElementById('sortFreqBtn'),
+            sortHeldTopBtn: document.getElementById('sortHeldTopBtn'),
+            swapModeBtn: document.getElementById('swapModeBtn'),
+            heldZoneBox: document.getElementById('heldZoneBox'),
+            freeZoneBox: document.getElementById('freeZoneBox'),
+            heldDiceStage: document.getElementById('heldDiceStage'),
+            freeDiceStage: document.getElementById('freeDiceStage'),
+            heldCountLabel: document.getElementById('heldCountLabel'),
+            rollsLeftLabel: document.getElementById('rollsLeftLabel'),
+            maexchenCup: document.getElementById('maexchenCup'),
+            revealCupBtn: document.getElementById('revealCupBtn'),
+            totalScoreDisplay: document.getElementById('totalScoreDisplay'),
+            pipPillsContainer: document.getElementById('pipPillsContainer'),
+            evalBadge: document.getElementById('evalBadge'),
+            rollBtn: document.getElementById('rollBtn'),
+            unlockAllBtn: document.getElementById('unlockAllBtn'),
+            coverCupBtn: document.getElementById('coverCupBtn'),
+            endTurnBtn: document.getElementById('endTurnBtn'),
+            kniffelSidebar: document.getElementById('kniffelSidebar'),
+            kniffelTable: document.getElementById('kniffelTable'),
+            historyCount: document.getElementById('historyCount'),
+            historyList: document.getElementById('historyList'),
+            clearHistoryBtn: document.getElementById('clearHistoryBtn')
+        };
+
+        // ----------------------------------------------------------------------
+        // 4. Web Audio API Sound-Synthesizer
+        // ----------------------------------------------------------------------
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playClack(delay = 0, intensity = 1) {
+            if (!state.soundEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime + delay;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(250 + Math.random() * 140, now);
+                osc.frequency.exponentialRampToValueAtTime(75, now + 0.045);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.2 * intensity, now + 0.004);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+
+                // Rausch-Impuls für Elfenbein-Klick
+                const bufLen = Math.floor(audioCtx.sampleRate * 0.028);
+                const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < bufLen; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.3));
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buf;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1150 + Math.random() * 450;
+                filter.Q.value = 2.0;
+
+                const nGain = audioCtx.createGain();
+                nGain.gain.setValueAtTime(0.16 * intensity, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+                noise.connect(filter);
+                filter.connect(nGain);
+                nGain.connect(audioCtx.destination);
+                noise.start(now);
+            } catch (e) {}
+        }
+
+        function playRollSoundSequence(count) {
+            if (!state.soundEnabled || count <= 0) return;
+            playClack(0.02, 0.7);
+            playClack(0.09, 0.85);
+            if (count > 1) playClack(0.15, 0.6);
+            playClack(0.50, 1.0);
+            if (count > 1) playClack(0.54, 0.8);
+            if (count > 3) playClack(0.58, 0.65);
+            playClack(0.75, 0.45);
+        }
+
+        function playUiTone(freq = 540, endFreq = 760) {
+            if (!state.soundEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.065);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } catch (e) {}
+        }
+
+        // ----------------------------------------------------------------------
+        // 5. Spieler-Verwaltung (1 bis 6 Personen)
+        // ----------------------------------------------------------------------
+        function createDefaultPlayers(count) {
+            const existing = state.players;
+            const list = [];
+            for (let i = 0; i < count; i++) {
+                list.push({
+                    id: i,
+                    name: existing[i]?.name || `Spieler ${i + 1}`,
+                    score: 0,
+                    turnDoneThisRound: false,
+                    lastEval: null, // Speichert Auswertung des aktuellen Zugs in der Runde
+                    kniffelScores: {} // Für Kniffel-Modus
+                });
+            }
+            return list;
+        }
+
+        function setPlayerCount(count) {
+            state.playerCount = count;
+            document.querySelectorAll('.player-count-btn').forEach(btn => {
+                btn.classList.toggle('active-pill', parseInt(btn.dataset.pcount, 10) === count);
+            });
+            state.players = createDefaultPlayers(count);
+            resetMatchState(false);
+        }
+
+        function resetMatchState(keepNames = true) {
+            if (!keepNames) {
+                state.players = createDefaultPlayers(state.playerCount);
+            } else {
+                state.players.forEach(p => {
+                    p.score = 0;
+                    p.turnDoneThisRound = false;
+                    p.lastEval = null;
+                    p.kniffelScores = {};
+                });
+            }
+            state.currentPlayerIdx = 0;
+            state.roundNumber = 1;
+            state.rollsThisTurn = 0;
+            state.roundMaxRollsOverride = null;
+            state.cupCovered = false;
+            state.selectedSwapUid = null;
+
+            initDiceForCurrentMode();
+            renderPlayers();
+            renderAll();
+            setStatus(`${getCurrentPlayer().name} beginnt! Klicke auf „Würfeln“.`, true);
+        }
+
+        function getCurrentPlayer() {
+            return state.players[state.currentPlayerIdx] || state.players[0];
+        }
+
+        function renderPlayers() {
+            // Führenden Spieler ermitteln (wenn Punkte > 0)
+            const maxScore = Math.max(...state.players.map(p => p.score));
+
+            el.playerGrid.innerHTML = '';
+            state.players.forEach((player, idx) => {
+                const isActive = idx === state.currentPlayerIdx;
+                const isLeader = maxScore > 0 && player.score === maxScore;
+
+                const card = document.createElement('div');
+                card.className = `player-card ${isActive ? 'active-turn' : ''} ${isLeader ? 'leader' : ''}`;
+
+                const totalDisplay = state.mode === 'kniffel'
+                    ? calculateKniffelTotals(player).grandTotal
+                    : player.score;
+
+                card.innerHTML = `
+                    ${isActive ? '<span class="turn-indicator">Am Zug</span>' : ''}
+                    <input type="text" class="player-name-input" value="${escapeHtml(player.name)}" maxlength="18" aria-label="Name für Spieler ${idx + 1}">
+                    <div class="player-meta">
+                        <span>${player.turnDoneThisRound && state.playerCount > 1 ? '✓ Zug beendet' : (isLeader ? '👑 Führt' : 'Bereit')}</span>
+                        <span class="player-score-val">${totalDisplay} Pkt.</span>
+                    </div>
+                    ${player.lastEval ? `<div style="font-size:0.7rem; color:#fef08a; opacity:0.9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${player.lastEval.label}</div>` : ''}
+                `;
+
+                const input = card.querySelector('.player-name-input');
+                input.addEventListener('change', (e) => {
+                    const val = e.target.value.trim();
+                    player.name = val || `Spieler ${idx + 1}`;
+                    e.target.value = player.name;
+                    if (state.mode === 'kniffel') renderKniffelScorecard();
+                });
+
+                el.playerGrid.appendChild(card);
+            });
+
+            el.roundInfoBadge.textContent = `Runde ${state.roundNumber} • ${getCurrentPlayer().name}`;
+        }
+
+        // ----------------------------------------------------------------------
+        // 6. 3D-Würfel-Erstellung, Rotation & Anordnung (Drag & Drop + Sortieren)
+        // ----------------------------------------------------------------------
+        function getTargetRotation(val) {
+            switch (val) {
+                case 1: return { x: 0, y: 0 };
+                case 6: return { x: 0, y: 180 };
+                case 2: return { x: 0, y: 90 };
+                case 5: return { x: 0, y: -90 };
+                case 3: return { x: 90, y: 0 };
+                case 4: return { x: -90, y: 0 };
+                default: return { x: 0, y: 0 };
+            }
+        }
+
+        function initDiceForCurrentMode() {
+            const cfg = GAME_MODES[state.mode];
+            const count = state.mode === 'free' ? state.freeDiceCount : cfg.diceCount;
+            const newDice = [];
+
+            for (let i = 0; i < count; i++) {
+                const val = Math.floor(Math.random() * 6) + 1;
+                const rot = getTargetRotation(val);
+                newDice.push({
+                    uid: `die-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+                    value: val,
+                    locked: false,
+                    rotX: rot.x,
+                    rotY: rot.y
+                });
+            }
+            state.dice = newDice;
+        }
+
+        function createFacesMarkup() {
+            return `
+                <div class="face face-1"><span class="pip pip-mc"></span></div>
+                <div class="face face-2"><span class="pip pip-tr"></span><span class="pip pip-bl"></span></div>
+                <div class="face face-3"><span class="pip pip-tr"></span><span class="pip pip-mc"></span><span class="pip pip-bl"></span></div>
+                <div class="face face-4"><span class="pip pip-tl"></span><span class="pip pip-tr"></span><span class="pip pip-bl"></span><span class="pip pip-br"></span></div>
+                <div class="face face-5"><span class="pip pip-tl"></span><span class="pip pip-tr"></span><span class="pip pip-mc"></span><span class="pip pip-bl"></span><span class="pip pip-br"></span></div>
+                <div class="face face-6"><span class="pip pip-tl"></span><span class="pip pip-tr"></span><span class="pip pip-ml"></span><span class="pip pip-mr"></span><span class="pip pip-bl"></span><span class="pip pip-br"></span></div>
+            `;
+        }
+
+        function buildDieSlotElement(die) {
+            const cfg = GAME_MODES[state.mode];
+            const slot = document.createElement('div');
+            slot.className = `dice-slot ${die.locked ? 'locked' : ''} ${state.selectedSwapUid === die.uid ? 'swap-selected' : ''}`;
+            slot.dataset.uid = die.uid;
+            slot.draggable = true;
+            slot.setAttribute('role', 'button');
+            slot.setAttribute('tabindex', '0');
+            slot.setAttribute('aria-label', `Würfel mit Wert ${die.value}${die.locked ? ', gehalten' : ''}`);
+
+            slot.innerHTML = `
+                <div class="lock-badge">🔒 Gehalten</div>
+                <div class="dice-jumper">
+                    <div class="cube" data-cube-uid="${die.uid}" style="transform: rotateX(${die.rotX}deg) rotateY(${die.rotY}deg);">
+                        ${createFacesMarkup()}
+                    </div>
+                </div>
+                <div class="dice-shadow"></div>
+                <div class="die-controls-mini">
+                    <button type="button" class="mini-move-btn" data-dir="left" title="Nach links verschieben">◀</button>
+                    <button type="button" class="mini-move-btn" data-dir="right" title="Nach rechts verschieben">▶</button>
+                </div>
+            `;
+
+            // Links/Rechts Verschiebe-Buttons (ideal auch für Touch-Geräte)
+            slot.querySelectorAll('.mini-move-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    moveDieStep(die.uid, btn.dataset.dir === 'left' ? -1 : 1);
+                });
+            });
+
+            // Klick: Entweder Klick-Tausch oder Halten/Sperren
+            slot.addEventListener('click', () => {
+                if (state.isRolling) return;
+                if (state.swapMode) {
+                    handleSwapSelection(die.uid);
+                    return;
+                }
+                if (!cfg.allowLocking) {
+                    setStatus(`Im Modus „${cfg.name}“ werden Würfel nicht einzeln gesperrt.`);
+                    return;
+                }
+                if (state.rollsThisTurn === 0 && state.mode !== 'free') {
+                    setStatus('Würfle zuerst einmal, bevor du Würfel festhältst!');
+                    return;
+                }
+                die.locked = !die.locked;
+                playUiTone(die.locked ? 560 : 380, die.locked ? 780 : 280);
+                renderDiceZones();
+                updateSummaryAndButtons();
+            });
+
+            // Drag & Drop Start
+            slot.addEventListener('dragstart', (e) => {
+                if (state.isRolling) {
+                    e.preventDefault();
+                    return;
+                }
+                state.draggedUid = die.uid;
+                slot.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', die.uid);
+            });
+
+            slot.addEventListener('dragend', () => {
+                state.draggedUid = null;
+                slot.classList.remove('dragging');
+                document.querySelectorAll('.drop-target, .drag-over').forEach(n => {
+                    n.classList.remove('drop-target', 'drag-over');
+                });
+            });
+
+            // Drag Over auf anderem Würfel -> Plätze tauschen/umsortieren
+            slot.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (state.draggedUid && state.draggedUid !== die.uid) {
+                    slot.classList.add('drop-target');
+                }
+            });
+
+            slot.addEventListener('dragleave', () => {
+                slot.classList.remove('drop-target');
+            });
+
+            slot.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                slot.classList.remove('drop-target');
+                const sourceUid = state.draggedUid || e.dataTransfer.getData('text/plain');
+                if (sourceUid && sourceUid !== die.uid) {
+                    reorderDiceByDrop(sourceUid, die.uid);
+                }
+            });
+
+            return slot;
+        }
+
+        function renderDiceZones() {
+            const cfg = GAME_MODES[state.mode];
+            el.heldZoneBox.classList.toggle('hidden', !cfg.allowLocking);
+
+            el.heldDiceStage.innerHTML = '';
+            el.freeDiceStage.innerHTML = '';
+
+            let heldCount = 0;
+            state.dice.forEach(die => {
+                const slotEl = buildDieSlotElement(die);
+                if (die.locked && cfg.allowLocking) {
+                    el.heldDiceStage.appendChild(slotEl);
+                    heldCount++;
+                } else {
+                    el.freeDiceStage.appendChild(slotEl);
+                }
+            });
+
+            el.heldCountLabel.textContent = `${heldCount} gehalten`;
+            el.unlockAllBtn.disabled = heldCount === 0 || state.isRolling;
+
+            // Mäxchen-Becher Sichtbarkeit
+            if (state.mode === 'maexchen' && state.cupCovered) {
+                el.maexchenCup.classList.remove('hidden');
+            } else {
+                el.maexchenCup.classList.add('hidden');
+            }
+        }
+
+        // Drag & Drop auf die Zonen (Gehalten-Ablage vs. Wurf-Tisch)
+        function setupZoneDropTargets() {
+            [
+                { box: el.heldZoneBox, lockState: true },
+                { box: el.freeZoneBox, lockState: false }
+            ].forEach(({ box, lockState }) => {
+                box.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    box.classList.add('drag-over');
+                });
+                box.addEventListener('dragleave', () => {
+                    box.classList.remove('drag-over');
+                });
+                box.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    box.classList.remove('drag-over');
+                    const uid = state.draggedUid || e.dataTransfer.getData('text/plain');
+                    const die = state.dice.find(d => d.uid === uid);
+                    if (!die) return;
+                    if (lockState && state.rollsThisTurn === 0 && state.mode !== 'free') {
+                        setStatus('Würfle zuerst einmal, bevor du Würfel ablegst!');
+                        return;
+                    }
+                    die.locked = lockState;
+                    playUiTone(lockState ? 560 : 380, lockState ? 780 : 280);
+                    renderDiceZones();
+                    updateSummaryAndButtons();
+                });
+            });
+        }
+
+        function reorderDiceByDrop(sourceUid, targetUid) {
+            const fromIdx = state.dice.findIndex(d => d.uid === sourceUid);
+            const toIdx = state.dice.findIndex(d => d.uid === targetUid);
+            if (fromIdx === -1 || toIdx === -1) return;
+
+            const [moved] = state.dice.splice(fromIdx, 1);
+            // Übernimmt den Sperr-Status des Ziel-Würfels, falls in die andere Zone gezogen
+            moved.locked = state.dice[toIdx >= fromIdx ? toIdx - 1 : toIdx]?.locked ?? moved.locked;
+            state.dice.splice(toIdx, 0, moved);
+
+            playUiTone(460, 560);
+            renderDiceZones();
+            updateSummaryAndButtons();
+            setStatus('Würfel neu angeordnet.');
+        }
+
+        function moveDieStep(uid, delta) {
+            const idx = state.dice.findIndex(d => d.uid === uid);
+            const newIdx = idx + delta;
+            if (idx === -1 || newIdx < 0 || newIdx >= state.dice.length) return;
+            const temp = state.dice[idx];
+            state.dice[idx] = state.dice[newIdx];
+            state.dice[newIdx] = temp;
+            playUiTone(440, 520);
+            renderDiceZones();
+            updateSummaryAndButtons();
+        }
+
+        function handleSwapSelection(uid) {
+            if (!state.selectedSwapUid) {
+                state.selectedSwapUid = uid;
+                renderDiceZones();
+                setStatus('Wähle jetzt den zweiten Würfel zum Tauschen aus.');
+            } else if (state.selectedSwapUid === uid) {
+                state.selectedSwapUid = null;
+                renderDiceZones();
+                setStatus('Auswahl aufgehoben.');
+            } else {
+                const idxA = state.dice.findIndex(d => d.uid === state.selectedSwapUid);
+                const idxB = state.dice.findIndex(d => d.uid === uid);
+                if (idxA !== -1 && idxB !== -1) {
+                    const temp = state.dice[idxA];
+                    state.dice[idxA] = state.dice[idxB];
+                    state.dice[idxB] = temp;
+                    playUiTone(500, 680);
+                }
+                state.selectedSwapUid = null;
+                renderDiceZones();
+                updateSummaryAndButtons();
+                setStatus('Würfel getauscht!');
+            }
+        }
+
+        // Schnell-Sortier-Funktionen
+        function sortDiceAscending() {
+            if (state.isRolling) return;
+            state.dice.sort((a, b) => a.value - b.value);
+            playUiTone(480, 640);
+            renderDiceZones();
+            updateSummaryAndButtons();
+            setStatus('Würfel aufsteigend (1 → 6) sortiert.');
+        }
+
+        function sortDiceByFrequency() {
+            if (state.isRolling) return;
+            const freq = {};
+            state.dice.forEach(d => freq[d.value] = (freq[d.value] || 0) + 1);
+            state.dice.sort((a, b) => {
+                if (freq[b.value] !== freq[a.value]) return freq[b.value] - freq[a.value];
+                return b.value - a.value;
+            });
+            playUiTone(520, 700);
+            renderDiceZones();
+            updateSummaryAndButtons();
+            setStatus('Gleiche Augenzahlen gruppiert.');
+        }
+
+        function sortHeldFirst() {
+            if (state.isRolling) return;
+            state.dice.sort((a, b) => (b.locked === a.locked ? 0 : b.locked ? 1 : -1));
+            playUiTone(520, 680);
+            renderDiceZones();
+            updateSummaryAndButtons();
+            setStatus('Gehaltene Würfel nach vorne sortiert.');
+        }
+
+        // ----------------------------------------------------------------------
+        // 7. 3D-Wurf-Animation & Spielzug-Logik
+        // ----------------------------------------------------------------------
+        function getMaxRollsAllowed() {
+            if (state.mode === '421' && state.roundMaxRollsOverride !== null) {
+                return state.roundMaxRollsOverride;
+            }
+            return GAME_MODES[state.mode].maxRolls;
+        }
+
+        function rollDice() {
+            if (state.isRolling) return;
+
+            const maxRolls = getMaxRollsAllowed();
+            if (state.rollsThisTurn >= maxRolls) {
+                setStatus(`Maximale Wurfanzahl (${maxRolls}) für diesen Zug erreicht! Bitte Zug werten.`, true);
+                return;
+            }
+
+            // Im Mäxchen-Modus deckt ein neuer Wurf den Becher automatisch auf
+            if (state.mode === 'maexchen' && state.cupCovered) {
+                state.cupCovered = false;
+                renderDiceZones();
+            }
+
+            const activeDice = state.dice.filter(d => !d.locked);
+            if (activeDice.length === 0) {
+                setStatus('Alle Würfel sind gehalten! Gib mindestens einen Würfel frei.', true);
+                return;
+            }
+
+            state.isRolling = true;
+            el.rollBtn.disabled = true;
+            el.unlockAllBtn.disabled = true;
+            el.endTurnBtn.disabled = true;
+            el.rollBtn.innerHTML = '<span>🎲 Würfelt...</span>';
+
+            playRollSoundSequence(activeDice.length);
+
+            state.dice.forEach(die => {
+                if (die.locked) return;
+
+                const newVal = Math.floor(Math.random() * 6) + 1;
+                die.value = newVal;
+
+                const target = getTargetRotation(newVal);
+                const spinsX = (Math.floor(Math.random() * 3) + 2) * 360 * (Math.random() > 0.5 ? 1 : -1);
+                const spinsY = (Math.floor(Math.random() * 3) + 2) * 360 * (Math.random() > 0.5 ? 1 : -1);
+
+                const baseX = Math.round(die.rotX / 360) * 360;
+                const baseY = Math.round(die.rotY / 360) * 360;
+
+                die.rotX = baseX + spinsX + target.x;
+                die.rotY = baseY + spinsY + target.y;
+
+                const slot = el.freeDiceStage.querySelector(`.dice-slot[data-uid="${die.uid}"]`);
+                const cube = el.freeDiceStage.querySelector(`.cube[data-cube-uid="${die.uid}"]`);
+
+                if (slot && cube) {
+                    slot.classList.remove('rolling');
+                    void slot.offsetWidth;
+                    slot.classList.add('rolling');
+                    cube.style.transform = `rotateX(${die.rotX}deg) rotateY(${die.rotY}deg)`;
+                }
+            });
+
+            setTimeout(() => {
+                state.isRolling = false;
+                state.rollsThisTurn++;
+
+                document.querySelectorAll('.dice-slot.rolling').forEach(s => s.classList.remove('rolling'));
+
+                const evaluation = evaluateCurrentDice();
+                const player = getCurrentPlayer();
+
+                addHistoryEntry(`${player.name} (${GAME_MODES[state.mode].name})`, state.dice.map(d => d.value), evaluation.label);
+
+                updateSummaryAndButtons();
+                if (state.mode === 'kniffel') {
+                    renderKniffelScorecard();
+                }
+
+                const rem = getMaxRollsAllowed() - state.rollsThisTurn;
+                if (rem === 0) {
+                    setStatus(`${player.name}: ${evaluation.label} – Alle Würfe genutzt! Bitte Zug werten.`, true);
+                } else if (Number.isFinite(rem)) {
+                    setStatus(`${player.name}: ${evaluation.label} (noch ${rem} ${rem === 1 ? 'Wurf' : 'Würfe'} übrig).`);
+                } else {
+                    setStatus(`${player.name} würfelt: ${evaluation.label}`);
+                }
+            }, 860);
+        }
+
+        // ----------------------------------------------------------------------
+        // 8. Spiel-Auswertungslogik (Poker, 421, Mäxchen, Kniffel, Frei)
+        // ----------------------------------------------------------------------
+        function evaluateCurrentDice() {
+            const vals = state.dice.map(d => d.value);
+            const sum = vals.reduce((a, b) => a + b, 0);
+
+            if (state.mode === 'poker') {
+                return evaluatePoker(vals);
+            }
+            if (state.mode === '421') {
+                return evaluate421(vals);
+            }
+            if (state.mode === 'maexchen') {
+                return evaluateMaexchen(vals);
+            }
+            if (state.mode === 'kniffel') {
+                return evaluateKniffelHint(vals);
+            }
+
+            // Freies Würfeln
+            return {
+                rank: sum,
+                points: sum,
+                label: `Summe: ${sum} Punkte`
+            };
+        }
+
+        /**
+         * Würfelpoker Auswertung (5 Würfel)
+         */
+        function evaluatePoker(vals) {
+            const counts = {};
+            vals.forEach(v => counts[v] = (counts[v] || 0) + 1);
+            const entries = Object.entries(counts)
+                .map(([v, c]) => ({ val: Number(v), count: c }))
+                .sort((a, b) => b.count - a.count || b.val - a.val);
+
+            const sortedAsc = [...vals].sort((a, b) => a - b);
+            const uniqueStr = [...new Set(sortedAsc)].join('');
+
+            // Rank-Zahl zur eindeutigen Vergleichbarkeit zwischen Spielern
+            if (entries[0].count === 5) {
+                return { rank: 900 + entries[0].val, points: 1, label: `Five of a Kind (${entries[0].val}er)` };
+            }
+            if (entries[0].count === 4) {
+                return { rank: 800 + entries[0].val * 10 + entries[1].val, points: 1, label: `Four of a Kind (${entries[0].val}er)` };
+            }
+            if (entries[0].count === 3 && entries[1]?.count === 2) {
+                return { rank: 700 + entries[0].val * 10 + entries[1].val, points: 1, label: `Full House (${entries[0].val}er & ${entries[1].val}er)` };
+            }
+            if (uniqueStr === '23456') {
+                return { rank: 606, points: 1, label: 'Große Straße (2–6)' };
+            }
+            if (uniqueStr === '12345') {
+                return { rank: 505, points: 1, label: 'Kleine Straße (1–5)' };
+            }
+            if (entries[0].count === 3) {
+                return { rank: 400 + entries[0].val * 10 + entries[1].val, points: 1, label: `Drilling (${entries[0].val}er)` };
+            }
+            if (entries[0].count === 2 && entries[1]?.count === 2) {
+                return { rank: 300 + entries[0].val * 15 + entries[1].val * 2 + entries[2].val, points: 1, label: `Zwei Paare (${entries[0].val}er & ${entries[1].val}er)` };
+            }
+            if (entries[0].count === 2) {
+                return { rank: 200 + entries[0].val * 15 + entries[1].val, points: 1, label: `Ein Paar (${entries[0].val}er)` };
+            }
+            return {
+                rank: 100 + sortedAsc[4] * 10 + sortedAsc[3],
+                points: 1,
+                label: `Höchste Karte (${sortedAsc[4]})`
+            };
+        }
+
+        /**
+         * 421 Offizielle Auswertung (3 Würfel)
+         */
+        function evaluate421(vals) {
+            const s = [...vals].sort((a, b) => b - a); // Absteigend sortiert, z. B. [4, 2, 1]
+            const key = s.join('-');
+
+            // 1. 4-2-1 = 10 Punkte
+            if (key === '4-2-1') {
+                return { rank: 1000, points: 10, label: '421! (10 Pkt.)' };
+            }
+            // 2. 1-1-1 = 7 Punkte
+            if (key === '1-1-1') {
+                return { rank: 900, points: 7, label: 'Drei Einsen 1-1-1 (7 Pkt.)' };
+            }
+            // 3. Fiches (x-1-1) & Baraques (x-x-x) für 6 bis 2
+            for (let x = 6; x >= 2; x--) {
+                if (key === `${x}-1-1`) {
+                    return { rank: 800 + x * 10 + 5, points: x, label: `Fiche ${x}-1-1 (${x} Pkt.)` };
+                }
+                if (key === `${x}-${x}-${x}`) {
+                    return { rank: 800 + x * 10, points: x, label: `Drilling ${x}-${x}-${x} (${x} Pkt.)` };
+                }
+            }
+            // 4. Straßen (4-5-6, 3-4-5, 2-3-4, 1-2-3) = 2 Punkte
+            if (key === '6-5-4' || key === '5-4-3' || key === '4-3-2' || key === '3-2-1') {
+                return { rank: 500 + s[0], points: 2, label: `Straße ${s[2]}-${s[1]}-${s[0]} (2 Pkt.)` };
+            }
+            // 5. Nenette (2-2-1) = 0 Punkte (schlechtester Wurf)
+            if (key === '2-2-1') {
+                return { rank: 10, points: 0, label: 'Nénette 2-2-1 (0 Pkt.)' };
+            }
+            // 6. Standard-Wurf = 1 Punkt, sortiert nach Zahlenwert
+            const numericVal = s[0] * 100 + s[1] * 10 + s[2];
+            return {
+                rank: 100 + numericVal,
+                points: 1,
+                label: `Wurf ${key} (1 Pkt.)`
+            };
+        }
+
+        /**
+         * Mäxchen / Mia Auswertung (2 Würfel)
+         */
+        function evaluateMaexchen(vals) {
+            const high = Math.max(vals[0], vals[1]);
+            const low = Math.min(vals[0], vals[1]);
+            const code = high * 10 + low;
+
+            if (code === 21) {
+                return { rank: 999, points: 2, label: '👑 MÄXCHEN (21)!' };
+            }
+            if (high === low) {
+                return { rank: 500 + high * 10, points: 1, label: `Pasch ${code}` };
+            }
+            return { rank: code, points: 1, label: `Wert ${code}` };
+        }
+
+        /**
+         * Kniffel-Kategorie-Berechnung
+         */
+        function scoreKniffelCategory(catId, vals) {
+            const counts = {};
+            vals.forEach(v => counts[v] = (counts[v] || 0) + 1);
+            const freq = Object.values(counts).sort((a, b) => b - a);
+            const sum = vals.reduce((a, b) => a + b, 0);
+            const unique = [...new Set(vals)].sort((a, b) => a - b);
+
+            switch (catId) {
+                case 'ones': return (counts[1] || 0) * 1;
+                case 'twos': return (counts[2] || 0) * 2;
+                case 'threes': return (counts[3] || 0) * 3;
+                case 'fours': return (counts[4] || 0) * 4;
+                case 'fives': return (counts[5] || 0) * 5;
+                case 'sixes': return (counts[6] || 0) * 6;
+                case 'threeKind': return freq[0] >= 3 ? sum : 0;
+                case 'fourKind': return freq[0] >= 4 ? sum : 0;
+                case 'fullHouse': return (freq[0] === 3 && freq[1] === 2) || freq[0] === 5 ? 25 : 0;
+                case 'smallStraight': {
+                    let streak = 1, maxStreak = 1;
+                    for (let i = 1; i < unique.length; i++) {
+                        if (unique[i] === unique[i - 1] + 1) {
+                            streak++;
+                            maxStreak = Math.max(maxStreak, streak);
+                        } else {
+                            streak = 1;
+                        }
+                    }
+                    return maxStreak >= 4 ? 30 : 0;
+                }
+                case 'largeStraight':
+                    return unique.length === 5 && (unique[4] - unique[0] === 4) ? 40 : 0;
+                case 'kniffel':
+                    return freq[0] === 5 ? 50 : 0;
+                case 'chance':
+                    return sum;
+                default:
+                    return 0;
+            }
+        }
+
+        function evaluateKniffelHint(vals) {
+            const p = evaluatePoker(vals);
+            return { rank: p.rank, points: 0, label: p.label };
+        }
+
+        function calculateKniffelTotals(player) {
+            const upperIds = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
+            const lowerIds = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'kniffel', 'chance'];
+
+            let upperSum = 0;
+            upperIds.forEach(id => {
+                if (typeof player.kniffelScores[id] === 'number') upperSum += player.kniffelScores[id];
+            });
+            const bonus = upperSum >= 63 ? 35 : 0;
+
+            let lowerSum = 0;
+            lowerIds.forEach(id => {
+                if (typeof player.kniffelScores[id] === 'number') lowerSum += player.kniffelScores[id];
+            });
+
+            return {
+                upperSum,
+                bonus,
+                lowerSum,
+                grandTotal: upperSum + bonus + lowerSum
+            };
+        }
+
+        // ----------------------------------------------------------------------
+        // 9. Zug beenden, Rundenauswertung & Spielerwechsel
+        // ----------------------------------------------------------------------
+        function completeCurrentTurn(kniffelCategoryId = null) {
+            if (state.isRolling) return;
+
+            if (state.rollsThisTurn === 0) {
+                setStatus('Bitte würfle mindestens einmal, bevor du deinen Zug beendest!', true);
+                return;
+            }
+
+            const player = getCurrentPlayer();
+            const vals = state.dice.map(d => d.value);
+            const evaluation = evaluateCurrentDice();
+
+            // Modus-spezifische Verbuchung
+            if (state.mode === 'kniffel') {
+                if (!kniffelCategoryId) {
+                    setStatus('Bitte klicke rechts im Kniffel-Block auf eine freie Kategorie!', true);
+                    return;
+                }
+                const pts = scoreKniffelCategory(kniffelCategoryId, vals);
+                player.kniffelScores[kniffelCategoryId] = pts;
+                player.score = calculateKniffelTotals(player).grandTotal;
+                player.lastEval = { label: `${KNIFFEL_CATEGORIES.find(c => c.id === kniffelCategoryId).label}: +${pts}` };
+                addHistoryEntry(`${player.name} trägt ein`, vals, `${player.lastEval.label} Pkt.`);
+            } else if (state.mode === 'free') {
+                player.score += evaluation.points;
+                player.lastEval = evaluation;
+            } else if (state.mode === '421') {
+                // Erster Spieler der Runde setzt das Wurf-Limit für alle anderen
+                if (state.currentPlayerIdx === 0 && state.playerCount > 1) {
+                    state.roundMaxRollsOverride = state.rollsThisTurn;
+                }
+                player.lastEval = evaluation;
+                if (state.playerCount === 1) {
+                    player.score += evaluation.points;
+                }
+            } else if (state.mode === 'poker' || state.mode === 'maexchen') {
+                player.lastEval = evaluation;
+                if (state.playerCount === 1) {
+                    player.score += evaluation.points;
+                }
+            }
+
+            player.turnDoneThisRound = true;
+            playUiTone(620, 880);
+
+            // Prüfen, ob alle Spieler in dieser Runde dran waren
+            const allDone = state.players.every(p => p.turnDoneThisRound);
+
+            if (allDone) {
+                finalizeRound();
+            } else {
+                // Nächster Spieler
+                state.currentPlayerIdx = (state.currentPlayerIdx + 1) % state.playerCount;
+                state.rollsThisTurn = 0;
+                state.cupCovered = false;
+                state.selectedSwapUid = null;
+                state.dice.forEach(d => d.locked = false);
+
+                renderPlayers();
+                renderDiceZones();
+                updateSummaryAndButtons();
+                if (state.mode === 'kniffel') renderKniffelScorecard();
+
+                const nextP = getCurrentPlayer();
+                const limitNote = (state.mode === '421' && state.roundMaxRollsOverride)
+                    ? ` (max. ${state.roundMaxRollsOverride} ${state.roundMaxRollsOverride === 1 ? 'Wurf' : 'Würfe'} vorgegeben)`
+                    : '';
+                setStatus(`Nächster Spieler: ${nextP.name} ist am Zug!${limitNote}`, true);
+            }
+        }
+
+        function finalizeRound() {
+            let roundSummaryMsg = `Runde ${state.roundNumber} beendet! `;
+
+            if (state.playerCount > 1 && (state.mode === 'poker' || state.mode === '421' || state.mode === 'maexchen')) {
+                // Besten Spieler dieser Runde ermitteln
+                const bestRank = Math.max(...state.players.map(p => p.lastEval?.rank || 0));
+                const winners = state.players.filter(p => (p.lastEval?.rank || 0) === bestRank);
+
+                winners.forEach(w => {
+                    const gained = state.mode === '421' ? (w.lastEval?.points || 1) : (w.lastEval?.points || 1);
+                    w.score += gained;
+                });
+
+                const winnerNames = winners.map(w => w.name).join(' & ');
+                const ptsAwarded = state.mode === '421' ? (winners[0].lastEval?.points || 1) : (winners[0].lastEval?.points || 1);
+                roundSummaryMsg += `🏆 Rundensieg: ${winnerNames} (+${ptsAwarded} Pkt.)!`;
+                addHistoryEntry(`Runde ${state.roundNumber} Ergebnis`, [], `${winnerNames} gewinnt (+${ptsAwarded} Pkt.)`);
+            } else if (state.mode === 'kniffel') {
+                // Prüfen ob Kniffel komplett beendet ist (alle 13 Kategorien voll)
+                const isFinished = state.players.every(p => Object.keys(p.kniffelScores).length >= KNIFFEL_CATEGORIES.length);
+                if (isFinished) {
+                    const bestScore = Math.max(...state.players.map(p => calculateKniffelTotals(p).grandTotal));
+                    const champs = state.players.filter(p => calculateKniffelTotals(p).grandTotal === bestScore).map(p => p.name).join(' & ');
+                    roundSummaryMsg = `🎉 Kniffel beendet! Gesamtsieger: ${champs} mit ${bestScore} Punkten!`;
+                    addHistoryEntry('Kniffel Endstand', [], `${champs} (${bestScore} Pkt.)`);
+                } else {
+                    roundSummaryMsg += `${state.players[0].name} startet Runde ${state.roundNumber + 1}.`;
+                }
+            } else {
+                roundSummaryMsg += `${state.players[0].name} beginnt Runde ${state.roundNumber + 1}.`;
+            }
+
+            // Nächste Runde vorbereiten
+            state.roundNumber++;
+            state.currentPlayerIdx = 0;
+            state.rollsThisTurn = 0;
+            state.roundMaxRollsOverride = null;
+            state.cupCovered = false;
+            state.selectedSwapUid = null;
+            state.players.forEach(p => {
+                p.turnDoneThisRound = false;
+                if (state.playerCount > 1 && state.mode !== 'kniffel') {
+                    p.lastEval = null;
+                }
+            });
+            state.dice.forEach(d => d.locked = false);
+
+            renderPlayers();
+            renderDiceZones();
+            updateSummaryAndButtons();
+            if (state.mode === 'kniffel') renderKniffelScorecard();
+            setStatus(roundSummaryMsg, true);
+        }
+
+        // ----------------------------------------------------------------------
+        // 10. UI-Synchronisierung & Kniffel-Tabelle
+        // ----------------------------------------------------------------------
+        function updateSummaryAndButtons() {
+            const vals = state.dice.map(d => d.value);
+            const sum = vals.reduce((a, b) => a + b, 0);
+            const evalRes = evaluateCurrentDice();
+
+            el.totalScoreDisplay.textContent = sum;
+            el.evalBadge.textContent = evalRes.label;
+
+            el.pipPillsContainer.innerHTML = state.dice.map(d => `
+                <span class="pip-pill ${d.locked ? 'locked' : ''}" title="${d.locked ? 'Gehalten' : 'Frei'}">${d.value}</span>
+            `).join('');
+
+            const maxRolls = getMaxRollsAllowed();
+            if (!Number.isFinite(maxRolls)) {
+                el.rollsLeftLabel.textContent = `Würfe in diesem Zug: ${state.rollsThisTurn}`;
+            } else {
+                const left = Math.max(0, maxRolls - state.rollsThisTurn);
+                el.rollsLeftLabel.textContent = `Wurf ${state.rollsThisTurn} von ${maxRolls} (${left} übrig)`;
+            }
+
+            el.rollBtn.disabled = state.isRolling || state.rollsThisTurn >= maxRolls;
+            el.rollBtn.innerHTML = state.rollsThisTurn === 0
+                ? '<span>🎲 Würfeln</span>'
+                : '<span>🎲 Erneut würfeln</span>';
+
+            // Mäxchen Verdecken-Button
+            el.coverCupBtn.classList.toggle('hidden', state.mode !== 'maexchen');
+            el.coverCupBtn.disabled = state.rollsThisTurn === 0 || state.cupCovered;
+
+            // Im Kniffel-Modus erfolgt Zug-Ende über Klick auf Kategorie
+            if (state.mode === 'kniffel') {
+                el.endTurnBtn.innerHTML = '<span>📋 Kategorie rechts wählen</span>';
+            } else {
+                el.endTurnBtn.innerHTML = state.playerCount > 1
+                    ? '<span>⏭ Zug werten &amp; Nächster Spieler</span>'
+                    : '<span>✓ Wurf werten &amp; Nächste Runde</span>';
+            }
+            el.endTurnBtn.disabled = state.isRolling || state.rollsThisTurn === 0;
+        }
+
+        function renderKniffelScorecard() {
+            const isKniffel = state.mode === 'kniffel';
+            el.kniffelSidebar.classList.toggle('hidden', !isKniffel);
+            el.mainWorkspace.classList.toggle('with-sidebar', isKniffel);
+            if (!isKniffel) return;
+
+            const vals = state.dice.map(d => d.value);
+            const canEnter = state.rollsThisTurn > 0 && !state.isRolling;
+
+            let html = `
+                <thead>
+                    <tr>
+                        <th>Kategorie</th>
+                        ${state.players.map((p, i) => `
+                            <th style="${i === state.currentPlayerIdx ? 'color:var(--accent); text-decoration:underline;' : ''}">
+                                ${escapeHtml(p.name.slice(0, 8))}
+                            </th>
+                        `).join('')}
+                    </tr>
+                </thead>
+                <tbody>
+            `;
+
+            KNIFFEL_CATEGORIES.forEach((cat, rowIdx) => {
+                // Nach Sechsern Zwischensumme & Bonus einfügen
+                if (rowIdx === 6) {
+                    html += `
+                        <tr class="score-row-summary">
+                            <td>Oben (ab 63 +35)</td>
+                            ${state.players.map(p => {
+                                const t = calculateKniffelTotals(p);
+                                return `<td>${t.upperSum}${t.bonus ? ' (+35)' : ''}</td>`;
+                            }).join('')}
+                        </tr>
+                    `;
+                }
+
+                html += `<tr><td>${cat.label}</td>`;
+                state.players.forEach((p, pIdx) => {
+                    const existing = p.kniffelScores[cat.id];
+                    if (typeof existing === 'number') {
+                        html += `<td class="score-cell-filled">${existing}</td>`;
+                    } else if (pIdx === state.currentPlayerIdx && canEnter) {
+                        const preview = scoreKniffelCategory(cat.id, vals);
+                        html += `
+                            <td>
+                                <button type="button" class="score-cell-btn" data-cat="${cat.id}" title="Hier ${preview} Punkte eintragen">
+                                    +${preview}
+                                </button>
+                            </td>
+                        `;
+                    } else {
+                        html += `<td style="opacity:0.35;">–</td>`;
+                    }
+                });
+                html += `</tr>`;
+            });
+
+            html += `
+                <tr class="score-row-summary">
+                    <td>Gesamt</td>
+                    ${state.players.map(p => `<td>${calculateKniffelTotals(p).grandTotal}</td>`).join('')}
+                </tr>
+                </tbody>
+            `;
+
+            el.kniffelTable.innerHTML = html;
+
+            el.kniffelTable.querySelectorAll('.score-cell-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    completeCurrentTurn(btn.dataset.cat);
+                });
+            });
+        }
+
+        function renderAll() {
+            renderPlayers();
+            renderDiceZones();
+            updateSummaryAndButtons();
+            renderKniffelScorecard();
+        }
+
+        // ----------------------------------------------------------------------
+        // 11. Historie & Hilfsfunktionen
+        // ----------------------------------------------------------------------
+        function addHistoryEntry(actor, values, detail) {
+            const time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            state.history.unshift({ actor, values, detail, time });
+            if (state.history.length > 30) state.history.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            el.historyCount.textContent = state.history.length;
+            if (state.history.length === 0) {
+                el.historyList.innerHTML = `<div style="font-size:0.78rem; opacity:0.6; padding:6px;">Noch keine Würfe aufgezeichnet.</div>`;
+                return;
+            }
+            el.historyList.innerHTML = state.history.map(item => `
+                <div class="history-item">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <strong>${escapeHtml(item.actor)}</strong>
+                        ${item.values.length ? `<span>[${item.values.join(' · ')}]</span>` : ''}
+                        <span style="color:var(--accent); font-weight:600;">${escapeHtml(item.detail)}</span>
+                    </div>
+                    <span style="opacity:0.55; font-size:0.72rem;">${item.time}</span>
+                </div>
+            `).join('');
+        }
+
+        function setStatus(msg, highlight = false) {
+            el.statusBanner.textContent = msg;
+            el.statusBanner.classList.toggle('highlight', highlight);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ----------------------------------------------------------------------
+        // 12. Event-Listener verbinden
+        // ----------------------------------------------------------------------
+        // Spielmodus wechseln
+        el.modeTabs.querySelectorAll('button[data-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isRolling) return;
+                const mode = btn.dataset.mode;
+                state.mode = mode;
+
+                el.modeTabs.querySelectorAll('button').forEach(b => b.classList.toggle('active-pill', b === btn));
+                el.freeDiceCountGroup.classList.toggle('hidden', mode !== 'free');
+
+                resetMatchState(true);
+                setStatus(`Spielmodus „${GAME_MODES[mode].name}“ gestartet. ${getCurrentPlayer().name} ist am Zug!`, true);
+            });
+        });
+
+        // Freie Würfelanzahl (1–5)
+        document.querySelectorAll('.dice-count-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isRolling || state.mode !== 'free') return;
+                const count = parseInt(btn.dataset.count, 10);
+                state.freeDiceCount = count;
+                document.querySelectorAll('.dice-count-btn').forEach(b => b.classList.toggle('active-pill', b === btn));
+                state.rollsThisTurn = 0;
+                initDiceForCurrentMode();
+                renderAll();
+                setStatus(`${count} Würfel bereit.`);
+            });
+        });
+
+        // Spieleranzahl (1–6)
+        document.querySelectorAll('.player-count-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isRolling) return;
+                setPlayerCount(parseInt(btn.dataset.pcount, 10));
+            });
+        });
+
+        // Partie neu starten
+        el.resetGameBtn.addEventListener('click', () => {
+            if (state.isRolling) return;
+            resetMatchState(true);
+        });
+
+        // Haupt-Aktionen
+        el.rollBtn.addEventListener('click', rollDice);
+
+        el.unlockAllBtn.addEventListener('click', () => {
+            if (state.isRolling) return;
+            state.dice.forEach(d => d.locked = false);
+            playUiTone(380, 260);
+            renderDiceZones();
+            updateSummaryAndButtons();
+            setStatus('Alle Würfel wieder freigegeben.');
+        });
+
+        el.endTurnBtn.addEventListener('click', () => completeCurrentTurn());
+
+        // Mäxchen Becher verdecken / aufdecken
+        el.coverCupBtn.addEventListener('click', () => {
+            state.cupCovered = true;
+            playUiTone(320, 220);
+            renderDiceZones();
+            setStatus('Becher verdeckt! Gerät weitergeben oder Wert ansagen.');
+        });
+
+        el.revealCupBtn.addEventListener('click', () => {
+            state.cupCovered = false;
+            playUiTone(480, 720);
+            renderDiceZones();
+            setStatus(`Aufgedeckt: ${evaluateCurrentDice().label}!`, true);
+        });
+
+        // Sortieren & Anordnen
+        el.sortAscBtn.addEventListener('click', sortDiceAscending);
+        el.sortFreqBtn.addEventListener('click', sortDiceByFrequency);
+        el.sortHeldTopBtn.addEventListener('click', sortHeldFirst);
+
+        el.swapModeBtn.addEventListener('click', () => {
+            state.swapMode = !state.swapMode;
+            state.selectedSwapUid = null;
+            el.swapModeBtn.classList.toggle('active-pill', state.swapMode);
+            el.swapModeBtn.textContent = state.swapMode ? '⇄ Klick-Tausch: An' : '⇄ Klick-Tausch: Aus';
+            renderDiceZones();
+            setStatus(state.swapMode
+                ? 'Klick-Tausch aktiv: Tippe zwei Würfel nacheinander an, um ihre Plätze zu tauschen.'
+                : 'Klick-Tausch beendet.');
+        });
+
+        // Tisch-Theme wechseln
+        el.themeSelect.addEventListener('change', (e) => {
+            document.body.classList.remove('theme-blue', 'theme-wood');
+            if (e.target.value === 'blue') document.body.classList.add('theme-blue');
+            if (e.target.value === 'wood') document.body.classList.add('theme-wood');
+        });
+
+        // Ton umschalten
+        el.soundBtn.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            el.soundBtnText.textContent = state.soundEnabled ? '🔊 Ton an' : '🔇 Ton aus';
+            if (state.soundEnabled) playUiTone(540, 720);
+        });
+
+        // Vollbild
+        el.fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        });
+
+        // Regeln-Modal
+        el.rulesBtn.addEventListener('click', () => {
+            const cfg = GAME_MODES[state.mode];
+            el.rulesModalTitle.textContent = `Regeln: ${cfg.name}`;
+            el.rulesModalContent.innerHTML = cfg.rulesHtml;
+            el.rulesModal.classList.remove('hidden');
+        });
+
+        el.closeRulesBtn.addEventListener('click', () => el.rulesModal.classList.add('hidden'));
+        el.rulesModal.addEventListener('click', (e) => {
+            if (e.target === el.rulesModal) el.rulesModal.classList.add('hidden');
+        });
+
+        // Verlauf löschen
+        el.clearHistoryBtn.addEventListener('click', () => {
+            state.history = [];
+            renderHistory();
+        });
+
+        // Tastaturkürzel (Leertaste zum Würfeln)
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                rollDice();
+            }
+        });
+
+        // ----------------------------------------------------------------------
+        // 13. Initialisierung beim Laden
+        // ----------------------------------------------------------------------
+        setupZoneDropTargets();
+        setPlayerCount(2);
+    });
+    </script>
+</body>
+</html>
