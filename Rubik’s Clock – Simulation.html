@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rubik’s Clock – Simulation</title>
+<meta name="claude:search" content="Interaktive Simulation des Puzzles Rubik’s Clock mit Vorder- und Rückseite, vier Stiften und acht Drehrädern. Man dreht die Räder, schaltet Stifte um, mischt, löst und stoppt Züge und Zeit. Dunkles Design mit Goldakzenten, ähnlich einem Retro-Puzzle-Spielzeug.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14100a;--panel:#1d1710;--line:#4a3c1f;--gold:#d9b15a;--gold2:#f1d58f;--copper:#cf8450;--ink:#f3ead6;--mute:#a8997a;--face:#2b2316;--copper2:#f0b98c;--plate:#221b11;--plateB:#1b1611;--btn:#2a2216;--btn2:#3a2f1c;--hub:#14100a;--knurl:#7a6130;--pinoff:#2a2216;--pinline:#6b5830;--onacc:#201807;--gd:#a47a24;--cd:#9a5426;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Barlow,"Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{max-width:1060px;margin:0 auto;padding:20px 16px 40px}
+h1{font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:clamp(2.6rem,8vw,4.6rem);letter-spacing:.06em;margin:0;color:var(--gold);line-height:1}
+.sub{color:var(--mute);margin:6px 0 22px;font-size:1.05rem}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:26px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.stage{perspective:1400px;width:min(100%,560px,78vh);aspect-ratio:1;margin:0 auto}
+.card{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,.7,.2,1)}
+.card.flipped{transform:rotateY(180deg)}
+.side{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.side.back{transform:rotateY(180deg)}
+svg{width:100%;height:100%;display:block;filter:drop-shadow(0 14px 22px #000a)}
+.plate{fill:var(--plate);stroke:var(--gold);stroke-width:3}
+.back .plate{fill:var(--plateB);stroke:var(--copper)}
+.rim{fill:var(--face);stroke:var(--line);stroke-width:2}
+.tick{stroke:var(--mute);stroke-linecap:round}
+.hand{fill:var(--gold);transition:transform .4s cubic-bezier(.3,1.3,.5,1)}
+.back .hand{fill:var(--copper)}
+.num{fill:var(--mute);font:600 9px Barlow,sans-serif;text-anchor:middle;display:none}
+.shownum .num{display:block}
+.wheel{cursor:pointer}
+.wheel .spin{transition:transform .4s cubic-bezier(.3,1.2,.5,1)}
+.wheel:hover .cap{filter:brightness(1.2)}
+.knurl{fill:none;stroke:var(--knurl);stroke-width:6;stroke-dasharray:3 3.4}.hub{fill:var(--hub);stroke:var(--hub)}.wbase{fill:var(--btn)}.warrow{fill:var(--onacc)}
+.pin{cursor:pointer}
+.pin .c{fill:var(--pinoff);stroke:var(--pinline);stroke-width:2;transition:fill .25s,stroke .25s}
+.pin .hl{fill:#fff;opacity:0;transition:opacity .25s}
+.pin .z{transition:transform .25s}
+.pin.up .c{fill:var(--gold2);stroke:#fff3c9}
+.pin.up .hl{opacity:.55}
+.pin.up .z{transform:scale(1.18)}
+.back .pin.up .c{fill:var(--copper2)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font:400 2rem "Bebas Neue",Impact,sans-serif;letter-spacing:.05em;color:var(--gold2)}
+.stats span{color:var(--mute);font-size:.9rem}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 1rem Barlow,sans-serif;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:9px;padding:9px 14px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:var(--btn2);border-color:var(--gold)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+button.main{background:var(--gold);color:var(--onacc);border-color:var(--gold);font-weight:600}
+button.main:hover{background:var(--gold2)}
+.seg button{padding:8px 0;width:38px;text-align:center}
+.seg button.on{background:var(--gold);color:var(--onacc);border-color:var(--gold);font-weight:600}
+label.chk{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--mute)}
+h2{font:400 1.35rem "Bebas Neue",Impact,sans-serif;letter-spacing:.06em;margin:0 0 6px;color:var(--gold)}
+details{color:var(--mute);line-height:1.5}
+summary{cursor:pointer;color:var(--ink);font-weight:500}
+details ul{padding-left:18px;margin:8px 0 0}
+#msg{min-height:1.4em;color:var(--gold2);font-weight:500}
+.win #msg{animation:pop .6s}
+@keyframes pop{0%{transform:scale(.9);opacity:0}100%{transform:none;opacity:1}}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.left{min-width:0}
+.mini{display:flex;align-items:center;gap:14px;margin:18px auto 0;text-align:left;padding:8px 18px 8px 8px;line-height:1.35;color:var(--mute)}
+.mini svg{width:112px;height:112px;flex:none;filter:none}
+.mini svg *{pointer-events:none}
+.mini .hand,.mini .spin{transition:none}
+.mini b{font:400 1.35rem "Bebas Neue",Impact,sans-serif;letter-spacing:.06em;color:var(--gold);font-weight:400}
+:root[data-theme=mitternacht]{--bg:#0b1220;--panel:#121b2e;--line:#2c3d5e;--gold:#6fb3ff;--gold2:#b9dcff;--copper:#b28cff;--copper2:#cbb0ff;--ink:#e6eefc;--mute:#8fa3c4;--face:#18233a;--plate:#0f1a2e;--plateB:#120f2a;--btn:#1a2744;--btn2:#243459;--hub:#0b1220;--knurl:#35517f;--pinoff:#18233a;--pinline:#4a6590;--onacc:#08111f;--gd:#2f6db0;--cd:#5b3ea8}
+:root[data-theme=smaragd]{--bg:#07140f;--panel:#0e1f18;--line:#25513f;--gold:#4fd1a0;--gold2:#a8f0d2;--copper:#e0b44f;--copper2:#f2d58a;--ink:#e4f5ed;--mute:#86a899;--face:#12281f;--plate:#0c1d16;--plateB:#17140a;--btn:#143024;--btn2:#1c4232;--hub:#07140f;--knurl:#2f6b52;--pinoff:#12281f;--pinline:#3f8a6c;--onacc:#06150e;--gd:#1f8f68;--cd:#8a6a1c}
+:root[data-theme=rose]{--bg:#1a0e14;--panel:#26141d;--line:#5a2c40;--gold:#f08fb0;--gold2:#ffd0e0;--copper:#f5b87a;--copper2:#ffd9b0;--ink:#fbe9f0;--mute:#b79aa8;--face:#321a26;--plate:#2a1520;--plateB:#261610;--btn:#3a1d2b;--btn2:#4d2639;--hub:#1a0e14;--knurl:#8a4560;--pinoff:#321a26;--pinline:#9a5070;--onacc:#2a0d18;--gd:#b3446f;--cd:#b36a2a}
+:root[data-theme=papier]{color-scheme:light;--bg:#f1ead8;--panel:#fbf6e8;--line:#cdbf99;--gold:#7a520a;--gold2:#b07d1a;--copper:#a64d1b;--copper2:#d0743a;--ink:#2a2112;--mute:#6e6246;--face:#e9dfc3;--plate:#e4d8b8;--plateB:#dccdb0;--btn:#efe6cc;--btn2:#e3d6b0;--hub:#2a2112;--knurl:#bba56b;--pinoff:#d8caa4;--pinline:#a89560;--onacc:#fff8e6;--gd:#c9962e;--cd:#d0743a}
+@media(prefers-reduced-motion:reduce){.card,.hand,.wheel .spin,.pin .z{transition:none}.win #msg{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div>
+<h1>Rubik’s Clock</h1>
+<p class="sub">Zwei Seiten, vier Stifte, acht Drehräder. Bring alle 18 Zeiger auf zwölf Uhr.</p>
+</div><div class="row"><button id="bStyle">Styles: Gold</button><button id="bFull">Vollbild</button></div></div>
+<div class="layout">
+  <div class="left"><div class="stage"><div class="card" id="card">
+    <div class="side front"><svg id="svgF" viewBox="0 0 360 360" aria-label="Vorderseite"></svg></div>
+    <div class="side back"><svg id="svgB" viewBox="0 0 360 360" aria-label="Rückseite"></svg></div>
+  </div></div>
+  <button type="button" class="mini" id="mini" title="Andere Seite ansehen"><svg id="svgM" viewBox="0 0 360 360" aria-hidden="true"></svg><span><b id="miniLbl">Rückseite</b><br>Klick zum Umdrehen</span></button>
+  </div>
+  <div class="panel" id="panel">
+    <div class="stats"><div><b id="sMoves">0</b><span>Züge</span></div><div><b id="sTime">0:00</b><span>Zeit</span></div><div><b id="sSide">Vorne</b><span>Seite</span></div></div>
+    <div id="msg">Klicke ein Drehrad oder einen Stift.</div>
+    <div class="row">
+      <button class="main" id="bMix">Mischen</button>
+      <button id="bFlip">Umdrehen</button>
+      <button id="bUndo">Rückgängig</button>
+      <button id="bReset">Zurücksetzen</button>
+    </div>
+    <div>
+      <h2>Drehschritte</h2>
+      <div class="row seg" id="steps"></div>
+    </div>
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <button id="bDir">Richtung: im Uhrzeigersinn</button>
+      <label class="chk"><input type="checkbox" id="cNum"> Zahlen zeigen</label>
+    </div>
+    <details open>
+      <summary>So funktioniert es</summary>
+      <ul>
+        <li>Ein Klick auf ein Drehrad in der Ecke dreht seine Uhr um die gewählten Schritte (ein Schritt = eine Stunde).</li>
+        <li>Rechtsklick (oder langes Tippen) dreht in die Gegenrichtung.</li>
+        <li>Ein Stift ist oben (hell) oder unten (dunkel). Oben auf der einen Seite heißt unten auf der anderen.</li>
+        <li>Stifte, die auf der Seite des Rades oben sind, koppeln die vier Uhren um sich herum und drehen mit.</li>
+        <li>Jede Uhr hat zwei Seiten: Was vorne im Uhrzeigersinn läuft, läuft hinten dagegen.</li>
+        <li>Die kleine Vorschau unter dem Puzzle zeigt immer die andere Seite. Ein Klick darauf dreht um.</li>
+        <li>Tasten: Leertaste = Umdrehen, M = Mischen, U = Rückgängig, R = Zurücksetzen, F = Vollbild, T = Styles.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg',SP=104,C0=76,P0=128;
+const $=id=>document.getElementById(id);
+const el=(n,a,p,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;if(p)p.appendChild(e);return e};
+const st={a:Array(9).fill(0),p:[1,1,1,1],w:{},step:1,dir:1,moves:0,t0:0,run:false,mixed:false,hist:[],flipped:false,mf:'back'};
+const blk=k=>{const i=(k>>1)*3+(k&1);return[i,i+1,i+3,i+4]};
+const hands={},nums={},pinEl={},wheelEl={};
+const sides=()=>[['front','front'],['back','back'],['mini',st.mf]];
+const mod=(n,m)=>((n%m)+m)%m;
+
+function build(face,svgId,key){
+  key=key||face;const svg=$(svgId);svg.innerHTML='';svg.setAttribute('class',face);
+  hands[key]=[];nums[key]=[];pinEl[key]=[];
+  const defs=el('defs',{},svg);
+  const g=el('radialGradient',{id:'g'+key,cx:'.35',cy:'.3',r:'.9'},defs);
+  el('stop',{offset:'0',style:'stop-color:'+(face==='front'?'var(--gold2)':'var(--copper2)')},g);el('stop',{offset:'1',style:'stop-color:'+(face==='front'?'var(--gd)':'var(--cd)')},g);
+  el('rect',{class:'plate',x:2,y:2,width:356,height:356,rx:30},svg);
+  for(let i=0;i<9;i++){
+    const col=i%3,row=(i/3)|0,dc=face==='front'?col:2-col,cx=C0+SP*dc,cy=C0+SP*row;
+    const gr=el('g',{transform:`translate(${cx},${cy})`},svg);
+    el('circle',{class:'rim',r:40},gr);
+    for(let k=0;k<12;k++){const m=k%3===0;el('line',{class:'tick',x1:0,y1:m?-34:-35,x2:0,y2:-38,'stroke-width':m?3:1.5,transform:`rotate(${k*30})`},gr)}
+    nums[key][i]=el('text',{class:'num',x:0,y:22},gr,'12');
+    const h=el('g',{class:'hand'},gr);
+    el('polygon',{points:'0,-32 7,-12 2.5,-12 2.5,12 -2.5,12 -2.5,-12 -7,-12'},h);
+    el('circle',{r:5.5,class:'hub'},gr);
+    hands[key][i]=h;
+  }
+  [0,1,2,3].forEach(k=>{
+    const bc=face==='front'?(k&1):1-(k&1),br=k>>1;
+    const o=el('g',{transform:`translate(${P0+SP*bc},${P0+SP*br})`},svg);
+    const pg=el('g',{class:'pin'},o);const z=el('g',{class:'z'},pg);
+    el('circle',{cx:2,cy:3,r:14,fill:'#0008'},z);el('circle',{class:'c',r:12},z);el('circle',{class:'hl',cx:-3.5,cy:-3.5,r:4.5},z);
+    el('title',{},pg,'Stift umschalten');
+    pg.addEventListener('click',()=>togglePin(k));
+    pinEl[key][k]=pg;
+  });
+  [0,2,6,8].forEach(ci=>{
+    const col=ci%3,row=(ci/3)|0,dc=face==='front'?col:2-col;
+    const x=dc===0?26:334,y=row===0?26:334;
+    const w=el('g',{class:'wheel',transform:`translate(${x},${y})`},svg);
+    const sp=el('g',{class:'spin'},w);
+    el('circle',{r:22,class:'knurl'},sp);el('circle',{r:19,class:'wbase'},sp);
+    el('circle',{class:'cap',r:15,fill:`url(#g${key})`},sp);
+    el('path',{d:'M0,-12 L5,-3 L1.6,-3 L1.6,6 L-1.6,6 L-1.6,-3 L-5,-3 Z',class:'warrow'},sp);
+    el('title',{},w,'Drehen (Rechtsklick: Gegenrichtung)');
+    w.addEventListener('click',()=>turn(face,ci,st.dir));
+    w.addEventListener('contextmenu',e=>{e.preventDefault();turn(face,ci,-st.dir)});
+    wheelEl[key+ci]=sp;
+  });
+}
+
+function comp(face,corner){
+  const on=k=>face==='front'?st.p[k]:!st.p[k],s=new Set([corner]);let ch=true;
+  while(ch){ch=false;for(let k=0;k<4;k++){if(!on(k))continue;const b=blk(k);
+    if(b.some(i=>s.has(i))&&b.some(i=>!s.has(i))){b.forEach(i=>s.add(i));ch=true}}}
+  return[...s];
+}
+function turn(face,corner,dir,rec=true,n=st.step){
+  const set=comp(face,corner),d=(face==='front'?1:-1)*dir*n*30,wd=dir*n*30,key=face+corner;
+  set.forEach(i=>st.a[i]+=d);st.w[key]=(st.w[key]||0)+wd;
+  if(rec){st.hist.push({t:'t',set,d,wd,key});counted()}
+  render();
+}
+function togglePin(k,rec=true){
+  st.p[k]=st.p[k]?0:1;
+  if(rec){st.hist.push({t:'p',k});counted()}
+  render();
+}
+function counted(){
+  st.moves++;
+  if(st.mixed&&!st.run){st.run=true;st.t0=Date.now()}
+  document.body.classList.remove('win');
+  if(st.mixed&&solved()){
+    st.run=false;st.mixed=false;
+    const s=Math.round((Date.now()-st.t0)/1000);
+    $('msg').textContent=`Gelöst in ${st.moves} Zügen und ${fmt(s)}. Stark!`;
+    document.body.classList.add('win');
+  }else if(st.moves===1||!st.mixed){$('msg').textContent=st.mixed?'Weiter so …':''}
+}
+const solved=()=>st.a.every(a=>mod(a,360)===0);
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+
+function render(){
+  for(let i=0;i<9;i++){
+    const a=st.a[i],v=mod(a/30,12);
+    for(const [key,f] of sides()){
+      hands[key][i].style.transform=`rotate(${f==='front'?a:-a}deg)`;
+      nums[key][i].textContent=(f==='front'?v:mod(12-v,12))||12;
+    }
+  }
+  for(let k=0;k<4;k++){
+    for(const [key,f] of sides())pinEl[key][k].classList.toggle('up',f==='front'?!!st.p[k]:!st.p[k]);
+  }
+  for(const key in wheelEl){const k2=key.startsWith('mini')?st.mf+key.slice(4):key;wheelEl[key].style.transform=`rotate(${st.w[k2]||0}deg)`}
+  $('sMoves').textContent=st.moves;
+  $('sSide').textContent=st.flipped?'Hinten':'Vorne';
+}
+function undo(){
+  const m=st.hist.pop();if(!m)return;
+  if(m.t==='t'){m.set.forEach(i=>st.a[i]-=m.d);st.w[m.key]-=m.wd}else st.p[m.k]=st.p[m.k]?0:1;
+  st.moves=Math.max(0,st.moves-1);render();
+}
+function mix(){
+  do{
+    for(let n=0;n<22;n++){
+      if(Math.random()<.45)togglePin(Math.random()*4|0,false);
+      turn(Math.random()<.5?'front':'back',[0,2,6,8][Math.random()*4|0],Math.random()<.5?1:-1,false,1+(Math.random()*6|0));
+    }
+    st.p=st.p.map(()=>Math.random()<.5?1:0);
+  }while(solved());
+  st.hist=[];st.moves=0;st.run=false;st.mixed=true;st.t0=0;
+  document.body.classList.remove('win');
+  $('msg').textContent='Gemischt. Der Timer startet mit deinem ersten Zug.';render();
+}
+function reset(){
+  st.a=st.a.map(a=>{const m=mod(a,360);return a-(m>180?m-360:m)});
+  st.p=[1,1,1,1];st.hist=[];st.moves=0;st.run=false;st.mixed=false;
+  document.body.classList.remove('win');$('msg').textContent='Alles auf zwölf Uhr.';render();
+}
+function flip(){
+  st.flipped=!st.flipped;st.mf=st.flipped?'front':'back';
+  build(st.mf,'svgM','mini');$('miniLbl').textContent=st.flipped?'Vorderseite':'Rückseite';
+  $('card').classList.toggle('flipped',st.flipped);render();
+}
+const THEMES=[['gold','Gold'],['mitternacht','Mitternacht'],['smaragd','Smaragd'],['rose','Rosé'],['papier','Papier']];
+let ti=0;
+function setTheme(i){ti=i;document.documentElement.setAttribute('data-theme',THEMES[i][0]);$('bStyle').textContent='Styles: '+THEMES[i][1];try{localStorage.setItem('rc-theme',i)}catch(e){}}
+function full(){
+  const d=document,r=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
+  const f=r.requestFullscreen||r.webkitRequestFullscreen;
+  if(!f){$('msg').textContent='Vollbild wird in diesem Browser nicht unterstützt.';return}
+  try{const p=f.call(r);if(p&&p.catch)p.catch(()=>{$('msg').textContent='Vollbild ist hier gesperrt. Öffne die Seite über den Link in einem eigenen Tab.'})}catch(e){}
+}
+document.addEventListener('fullscreenchange',()=>{$('bFull').textContent=document.fullscreenElement?'Vollbild beenden':'Vollbild'});
+
+build('front','svgF');build('back','svgB');build('back','svgM','mini');
+[1,2,3,4,5,6].forEach(n=>{
+  const b=el('button',{type:'button'},null,n);b.className=n===1?'on':'';
+  b.title=n+(n===1?' Stunde':' Stunden');
+  b.onclick=()=>{st.step=n;[...$('steps').children].forEach(c=>c.classList.toggle('on',c===b))};
+  $('steps').appendChild(b);
+});
+$('bMix').onclick=mix;$('bFlip').onclick=flip;$('bUndo').onclick=undo;$('bReset').onclick=reset;
+$('mini').onclick=flip;$('bFull').onclick=full;
+$('bStyle').onclick=()=>setTheme((ti+1)%THEMES.length);
+try{const s=+localStorage.getItem('rc-theme');if(s>0&&s<THEMES.length)setTheme(s)}catch(e){}
+$('bDir').onclick=()=>{st.dir*=-1;$('bDir').textContent='Richtung: '+(st.dir>0?'im Uhrzeigersinn':'gegen den Uhrzeigersinn')};
+$('cNum').onchange=e=>document.body.classList.toggle('shownum',e.target.checked);
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  if(k===' '&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();flip()}
+  else if(k==='m')mix();else if(k==='u')undo();else if(k==='r')reset();else if(k==='f')full();else if(k==='t')setTheme((ti+1)%THEMES.length);
+});
+setInterval(()=>{if(st.run)$('sTime').textContent=fmt(Math.round((Date.now()-st.t0)/1000))},250);
+setInterval(()=>{if(!st.mixed&&!st.run&&st.moves===0)$('sTime').textContent='0:00'},1000);
+render();
+</script>
+</body>
+</html>
