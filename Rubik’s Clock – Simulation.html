@@ -113,8 +113,8 @@ details ul{padding-left:18px;margin:8px 0 0}
         <li>Ein Klick auf ein Drehrad in der Ecke dreht seine Uhr um die gewählten Schritte (ein Schritt = eine Stunde).</li>
         <li>Rechtsklick (oder langes Tippen) dreht in die Gegenrichtung.</li>
         <li>Ein Stift ist oben (hell) oder unten (dunkel). Oben auf der einen Seite heißt unten auf der anderen.</li>
-        <li>Stifte, die auf der Seite des Rades oben sind, koppeln die vier Uhren um sich herum und drehen mit.</li>
-        <li>Jede Uhr hat zwei Seiten: Was vorne im Uhrzeigersinn läuft, läuft hinten dagegen.</li>
+        <li>Ein Stift, der oben steht, koppelt auf dieser Seite die vier Uhren um ihn mit der Eckuhr. Dreht man ein Rad, drehen alle gekoppelten Uhren mit.</li>
+        <li>Die vier Eckuhren gehen durch das Puzzle: Vorne und hinten sind sie dieselbe Uhr. Die fünf Uhren in der Mitte (Zentrum und Kanten) sind pro Seite eigenständig.</li>
         <li>Die kleine Vorschau unter dem Puzzle zeigt immer die andere Seite. Ein Klick darauf dreht um.</li>
         <li>Tasten: Leertaste = Umdrehen, M = Mischen, U = Rückgängig, R = Zurücksetzen, F = Vollbild, T = Styles.</li>
       </ul>
@@ -126,8 +126,9 @@ details ul{padding-left:18px;margin:8px 0 0}
 const NS='http://www.w3.org/2000/svg',SP=104,C0=76,P0=128;
 const $=id=>document.getElementById(id);
 const el=(n,a,p,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;if(p)p.appendChild(e);return e};
-const st={a:Array(9).fill(0),p:[1,1,1,1],w:{},step:1,dir:1,moves:0,t0:0,run:false,mixed:false,hist:[],flipped:false,mf:'back'};
+const st={a:Array(9).fill(0),b:Array(9).fill(0),p:[1,1,1,1],step:1,dir:1,moves:0,t0:0,run:false,mixed:false,hist:[],flipped:false,mf:'back'};
 const blk=k=>{const i=(k>>1)*3+(k&1);return[i,i+1,i+3,i+4]};
+const CN=[0,2,6,8],KP={0:0,2:1,6:2,8:3},NC=[1,3,4,5,7];
 const hands={},nums={},pinEl={},wheelEl={};
 const sides=()=>[['front','front'],['back','back'],['mini',st.mf]];
 const mod=(n,m)=>((n%m)+m)%m;
@@ -174,16 +175,14 @@ function build(face,svgId,key){
   });
 }
 
-function comp(face,corner){
-  const on=k=>face==='front'?st.p[k]:!st.p[k],s=new Set([corner]);let ch=true;
-  while(ch){ch=false;for(let k=0;k<4;k++){if(!on(k))continue;const b=blk(k);
-    if(b.some(i=>s.has(i))&&b.some(i=>!s.has(i))){b.forEach(i=>s.add(i));ch=true}}}
-  return[...s];
-}
 function turn(face,corner,dir,rec=true,n=st.step){
-  const set=comp(face,corner),d=(face==='front'?1:-1)*dir*n*30,wd=dir*n*30,key=face+corner;
-  set.forEach(i=>st.a[i]+=d);st.w[key]=(st.w[key]||0)+wd;
-  if(rec){st.hist.push({t:'t',set,d,wd,key});counted()}
+  const k=KP[corner],D=(face==='front'?1:-1)*dir*n*30,F=new Set(),B=new Set(),Cs=new Set([corner]);
+  if(st.p[k]){for(let q=0;q<4;q++)if(st.p[q])blk(q).forEach(i=>CN.includes(i)?Cs.add(i):F.add(i))}
+  else{for(let q=0;q<4;q++)if(!st.p[q])blk(q).forEach(i=>CN.includes(i)?Cs.add(i):B.add(i))}
+  const ch=[];
+  Cs.forEach(i=>ch.push(['a',i,D]));F.forEach(i=>ch.push(['a',i,D]));B.forEach(i=>ch.push(['b',i,-D]));
+  ch.forEach(([s,i,d])=>{st[s][i]+=d});
+  if(rec){st.hist.push({t:'t',ch});counted()}
   render();
 }
 function togglePin(k,rec=true){
@@ -202,27 +201,28 @@ function counted(){
     document.body.classList.add('win');
   }else if(st.moves===1||!st.mixed){$('msg').textContent=st.mixed?'Weiter so …':''}
 }
-const solved=()=>st.a.every(a=>mod(a,360)===0);
+const solved=()=>st.a.every(a=>mod(a,360)===0)&&NC.every(i=>mod(st.b[i],360)===0);
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 
 function render(){
   for(let i=0;i<9;i++){
-    const a=st.a[i],v=mod(a/30,12);
+    const a=st.a[i],bk=CN.includes(i)?-a:st.b[i];
     for(const [key,f] of sides()){
-      hands[key][i].style.transform=`rotate(${f==='front'?a:-a}deg)`;
-      nums[key][i].textContent=(f==='front'?v:mod(12-v,12))||12;
+      const g=f==='front'?a:bk;
+      hands[key][i].style.transform=`rotate(${g}deg)`;
+      nums[key][i].textContent=mod(g/30,12)||12;
     }
   }
   for(let k=0;k<4;k++){
     for(const [key,f] of sides())pinEl[key][k].classList.toggle('up',f==='front'?!!st.p[k]:!st.p[k]);
   }
-  for(const key in wheelEl){const k2=key.startsWith('mini')?st.mf+key.slice(4):key;wheelEl[key].style.transform=`rotate(${st.w[k2]||0}deg)`}
+  for(const key in wheelEl){const f=key.startsWith('mini')?st.mf:key.startsWith('front')?'front':'back',ci=+key.match(/\d+$/)[0];wheelEl[key].style.transform=`rotate(${f==='front'?st.a[ci]:-st.a[ci]}deg)`}
   $('sMoves').textContent=st.moves;
   $('sSide').textContent=st.flipped?'Hinten':'Vorne';
 }
 function undo(){
   const m=st.hist.pop();if(!m)return;
-  if(m.t==='t'){m.set.forEach(i=>st.a[i]-=m.d);st.w[m.key]-=m.wd}else st.p[m.k]=st.p[m.k]?0:1;
+  if(m.t==='t')m.ch.forEach(([s,i,d])=>{st[s][i]-=d});else st.p[m.k]=st.p[m.k]?0:1;
   st.moves=Math.max(0,st.moves-1);render();
 }
 function mix(){
@@ -238,7 +238,7 @@ function mix(){
   $('msg').textContent='Gemischt. Der Timer startet mit deinem ersten Zug.';render();
 }
 function reset(){
-  st.a=st.a.map(a=>{const m=mod(a,360);return a-(m>180?m-360:m)});
+  const nr=a=>{const m=mod(a,360);return a-(m>180?m-360:m)};st.a=st.a.map(nr);st.b=st.b.map(nr);
   st.p=[1,1,1,1];st.hist=[];st.moves=0;st.run=false;st.mixed=false;
   document.body.classList.remove('win');$('msg').textContent='Alles auf zwölf Uhr.';render();
 }
