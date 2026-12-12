@@ -1,1659 +1,1500 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Rubik’s Clock – Interaktive 3D-Simulation</title>
-  <style>
-    /* ==========================================================================
-       DESIGN-TOKENS & FARB-THEMES
-       ========================================================================== */
-    :root {
-      --bg-gradient: radial-gradient(circle at 50% 20%, #1e293b 0%, #0f172a 70%, #070b14 100%);
-      --panel-bg: rgba(15, 23, 42, 0.85);
-      --panel-border: rgba(148, 163, 184, 0.22);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.45);
-      --danger: #ef4444;
-      --success: #22c55e;
-
-      /* Theme: Klassik Blau (Standard) */
-      --case-outer: linear-gradient(145deg, #1d4ed8, #1e3a8a 60%, #172554);
-      --case-inner: radial-gradient(circle at 35% 30%, #2563eb 0%, #1e3a8a 65%, #0f172a 100%);
-      --case-rim: #60a5fa;
-      --case-shadow: rgba(2, 6, 23, 0.85);
-      --dial-bg: radial-gradient(circle at 35% 35%, #ffffff 0%, #e0f2fe 75%, #bae6fd 100%);
-      --dial-ring: #0284c7;
-      --dial-tick: #1e293b;
-      --hand-color: #dc2626;
-      --hand-cap: #991b1b;
-      --pin-up-bg: radial-gradient(circle at 35% 30%, #fef08a, #eab308 70%, #a16207);
-      --pin-down-bg: radial-gradient(circle at 50% 50%, #334155, #0f172a 85%);
-      --gear-color: #93c5fd;
-    }
-
-    [data-theme="carbon"] {
-      --case-outer: linear-gradient(145deg, #334155, #1e293b 60%, #090d16);
-      --case-inner: radial-gradient(circle at 35% 30%, #1e293b 0%, #0f172a 70%, #020617 100%);
-      --case-rim: #64748b;
-      --dial-bg: radial-gradient(circle at 35% 35%, #f8fafc 0%, #cbd5e1 80%, #94a3b8 100%);
-      --dial-ring: #334155;
-      --dial-tick: #0f172a;
-      --hand-color: #f97316;
-      --hand-cap: #9a3412;
-      --pin-up-bg: radial-gradient(circle at 35% 30%, #fde047, #eab308 70%, #854d0e);
-      --pin-down-bg: radial-gradient(circle at 50% 50%, #1e293b, #020617 85%);
-      --gear-color: #cbd5e1;
-    }
-
-    [data-theme="wood"] {
-      --case-outer: linear-gradient(145deg, #92400e, #78350f 60%, #451a03);
-      --case-inner: radial-gradient(circle at 35% 30%, #b45309 0%, #78350f 70%, #451a03 100%);
-      --case-rim: #fbbf24;
-      --dial-bg: radial-gradient(circle at 35% 35%, #fffbeb 0%, #fef3c7 80%, #fde68a 100%);
-      --dial-ring: #92400e;
-      --dial-tick: #451a03;
-      --hand-color: #b91c1c;
-      --hand-cap: #7f1d1d;
-      --pin-up-bg: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b 70%, #b45309);
-      --pin-down-bg: radial-gradient(circle at 50% 50%, #451a03, #270e02 85%);
-      --gear-color: #fcd34d;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg-gradient);
-      color: var(--text-main);
-      display: flex;
-      flex-direction: column;
-      overflow-x: hidden;
-    }
-
-    /* ==========================================================================
-       HEADER & STATUSLEISTE
-       ========================================================================== */
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.75rem 1.25rem;
-      background: var(--panel-bg);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--panel-border);
-      z-index: 30;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-    }
-
-    .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: var(--case-outer);
-      border: 2px solid var(--case-rim);
-      display: grid;
-      place-items: center;
-      box-shadow: 0 0 12px var(--accent-glow);
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-    }
-
-    .brand span {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      display: block;
-    }
-
-    .telemetry {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      background: rgba(2, 6, 23, 0.55);
-      padding: 0.4rem 0.9rem;
-      border-radius: 999px;
-      border: 1px solid var(--panel-border);
-    }
-
-    .stat-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      min-width: 68px;
-    }
-
-    .stat-label {
-      font-size: 0.65rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-    }
-
-    .stat-value {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-
-    .stat-value.running { color: var(--accent); }
-    .stat-value.inspection { color: #facc15; }
-    .stat-value.solved { color: var(--success); }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      flex-wrap: wrap;
-    }
-
-    button {
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 600;
-      border-radius: 10px;
-      border: 1px solid var(--panel-border);
-      background: rgba(30, 41, 59, 0.85);
-      color: var(--text-main);
-      padding: 0.5rem 0.85rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
-    }
-
-    button:hover:not(:disabled) {
-      background: rgba(51, 65, 85, 0.95);
-      border-color: var(--accent);
-    }
-
-    button:active:not(:disabled) {
-      transform: scale(0.96);
-    }
-
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    button.primary {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      border-color: #38bdf8;
-      color: #fff;
-    }
-
-    button.primary:hover:not(:disabled) {
-      background: linear-gradient(135deg, #0369a1, #1d4ed8);
-    }
-
-    button.active-toggle {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: var(--accent);
-      color: #e0f2fe;
-    }
-
-    /* ==========================================================================
-       SCRAMBLE-LEISTE & GRATULATIONSBANNER
-       ========================================================================== */
-    .scramble-bar {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      padding: 0.5rem 1rem;
-      background: rgba(2, 6, 23, 0.45);
-      border-bottom: 1px solid var(--panel-border);
-      font-size: 0.85rem;
-      flex-wrap: wrap;
-    }
-
-    .scramble-text {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      color: #bae6fd;
-      letter-spacing: 0.03em;
-      text-align: center;
-    }
-
-    .solved-banner {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      padding: 0.65rem 1.25rem;
-      background: linear-gradient(90deg, rgba(22, 163, 74, 0.25), rgba(34, 197, 94, 0.4), rgba(22, 163, 74, 0.25));
-      border-bottom: 1px solid rgba(74, 222, 128, 0.5);
-      color: #dcfce7;
-      font-weight: 700;
-      animation: slideDown 0.3s ease-out;
-    }
-
-    .solved-banner.visible {
-      display: flex;
-    }
-
-    @keyframes slideDown {
-      from { opacity: 0; transform: translateY(-10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* ==========================================================================
-       HAUPTBEREICH: SPIELFELD & ANSICHTEN (OHNE KLICK-BLOCKIERENDE 3D-LAYERS)
-       ========================================================================== */
-    main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 1rem;
-      gap: 1rem;
-      position: relative;
-    }
-
-    .stage-wrapper {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 2.5rem;
-      flex-wrap: wrap;
-      width: 100%;
-      max-width: 1120px;
-    }
-
-    /* Einzelansicht Container: Nutzt flaches 2D-Hit-Testing + Flip-Animation */
-    .single-view-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .single-view-container.hidden {
-      display: none;
-    }
-
-    .single-clock-stage {
-      width: min(86vw, 430px);
-      height: min(86vw, 430px);
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* Sanfte Flip-Animation ohne dauerhaftes preserve-3d, damit Maus-Hit-Testing 100% exakt bleibt */
-    @keyframes flipYAnim {
-      0% { transform: scale(1) rotateY(0deg); }
-      50% { transform: scale(0.92) rotateY(90deg); }
-      100% { transform: scale(1) rotateY(0deg); }
-    }
-
-    .animate-flip {
-      animation: flipYAnim 0.42s cubic-bezier(0.34, 1.36, 0.64, 1);
-    }
-
-    .clock-face-panel {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .clock-face-panel.hidden {
-      display: none;
-    }
-
-    /* Doppelansicht Container */
-    .dual-container {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 2.25rem;
-      flex-wrap: wrap;
-      width: 100%;
-    }
-
-    .dual-container.active {
-      display: flex;
-    }
-
-    .dual-slot {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.65rem;
-    }
-
-    .side-badge {
-      padding: 0.25rem 0.85rem;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid var(--panel-border);
-      color: var(--accent);
-    }
-
-    .side-badge.back {
-      color: #f472b6;
-    }
-
-    /* ==========================================================================
-       RUBIK'S CLOCK GEHÄUSE, ECKRÄDER, UHREN & PINS
-       ========================================================================== */
-    .clock-device {
-      --size: min(84vw, 410px);
-      width: var(--size);
-      height: var(--size);
-      position: relative;
-      border-radius: 50%;
-      background: var(--case-outer);
-      padding: 4.5%;
-      box-shadow:
-        0 24px 48px var(--case-shadow),
-        inset 0 2px 6px rgba(255, 255, 255, 0.35),
-        inset 0 -6px 14px rgba(0, 0, 0, 0.65);
-      border: 3px solid var(--case-rim);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .dual-container .clock-device {
-      --size: min(44vw, 370px);
-    }
-
-    @media (max-width: 780px) {
-      .dual-container .clock-device {
-        --size: min(82vw, 340px);
-      }
-    }
-
-    .clock-inner-plate {
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: var(--case-inner);
-      box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.75);
-      border: 2px solid rgba(255, 255, 255, 0.14);
-      position: relative;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      padding: 10%;
-      gap: 5%;
-    }
-
-    /* Geriffelte Eckräder (4 Stück am Rand des Gehäuses) */
-    .corner-wheel {
-      position: absolute;
-      width: 24%;
-      height: 24%;
-      border-radius: 50%;
-      z-index: 4;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .corner-wheel.UL { top: -2.5%; left: -2.5%; transform: rotate(-45deg); }
-    .corner-wheel.UR { top: -2.5%; right: -2.5%; transform: rotate(45deg); }
-    .corner-wheel.DL { bottom: -2.5%; left: -2.5%; transform: rotate(-135deg); }
-    .corner-wheel.DR { bottom: -2.5%; right: -2.5%; transform: rotate(135deg); }
-
-    .wheel-body {
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: repeating-conic-gradient(
-        from 0deg,
-        #334155 0deg 6deg,
-        var(--gear-color) 6deg 12deg
-      );
-      border: 2px solid #0f172a;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
-      position: relative;
-      overflow: hidden;
-      display: flex;
-    }
-
-    .wheel-half {
-      flex: 1;
-      height: 100%;
-      cursor: pointer;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      padding-top: 6%;
-      font-weight: 900;
-      font-size: 0.95rem;
-      color: #0f172a;
-      transition: background 0.15s;
-    }
-
-    .wheel-half:hover {
-      background: rgba(56, 189, 248, 0.35);
-    }
-
-    .wheel-half span {
-      display: inline-block;
-      background: rgba(255, 255, 255, 0.92);
-      border-radius: 50%;
-      width: 21px;
-      height: 21px;
-      line-height: 20px;
-      text-align: center;
-      font-size: 0.85rem;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
-
-    .corner-wheel.UL .wheel-half span { transform: rotate(45deg); }
-    .corner-wheel.UR .wheel-half span { transform: rotate(-45deg); }
-    .corner-wheel.DL .wheel-half span { transform: rotate(135deg); }
-    .corner-wheel.DR .wheel-half span { transform: rotate(-135deg); }
-
-    /* Einzelne Zifferblatt-Uhr */
-    .sub-clock {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: var(--dial-bg);
-      border: 2.5px solid var(--dial-ring);
-      box-shadow:
-        inset 0 2px 5px rgba(0, 0, 0, 0.35),
-        0 2px 5px rgba(0, 0, 0, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none; /* Uhren blockieren keine Klicks auf Pins */
-      transition: box-shadow 0.2s ease, border-color 0.2s ease;
-    }
-
-    .sub-clock.highlight-coupled {
-      box-shadow:
-        0 0 0 3px rgba(250, 204, 21, 0.85),
-        inset 0 2px 5px rgba(0, 0, 0, 0.35);
-    }
-
-    .sub-clock.is-twelve {
-      border-color: #16a34a;
-    }
-
-    .tick {
-      position: absolute;
-      inset: 4%;
-      pointer-events: none;
-    }
-
-    .tick::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 2px;
-      height: 7%;
-      background: var(--dial-tick);
-      border-radius: 1px;
-    }
-
-    .tick.t-12::before {
-      width: 4px;
-      height: 12%;
-      background: #dc2626;
-    }
-
-    .tick.t-3::before,
-    .tick.t-6::before,
-    .tick.t-9::before {
-      width: 2.5px;
-      height: 9%;
-    }
-
-    .clock-hand-wrapper {
-      position: absolute;
-      inset: 0;
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-      pointer-events: none;
-    }
-
-    .clock-hand {
-      position: absolute;
-      bottom: 50%;
-      left: 50%;
-      width: 11%;
-      height: 36%;
-      transform: translateX(-50%);
-      background: var(--hand-color);
-      clip-path: polygon(50% 0%, 100% 85%, 75% 100%, 25% 100%, 0% 85%);
-      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
-    }
-
-    .clock-center-cap {
-      position: absolute;
-      width: 18%;
-      height: 18%;
-      border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #fef08a, var(--hand-cap));
-      border: 1.5px solid #fff;
-      z-index: 3;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    }
-
-    /* ==========================================================================
-       4 MECHANISCHE PINS (ZWISCHEN DEN UHREN – MAXIMALER Z-INDEX & POINTER-EVENTS)
-       ========================================================================== */
-    .pin-btn {
-      position: absolute;
-      width: 14%;
-      height: 14%;
-      min-width: 36px;
-      min-height: 36px;
-      border-radius: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 50;
-      pointer-events: auto;
-      cursor: pointer;
-      touch-action: manipulation;
-      border: 2.5px solid #0f172a;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.68rem;
-      font-weight: 800;
-      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background 0.14s ease;
-      padding: 0;
-    }
-
-    /* Positionen exakt auf den Kreuzungspunkten zwischen den 3x3 Uhren */
-    .pin-btn.UL { top: 36.2%; left: 36.2%; }
-    .pin-btn.UR { top: 36.2%; left: 63.8%; }
-    .pin-btn.DL { top: 63.8%; left: 36.2%; }
-    .pin-btn.DR { top: 63.8%; left: 63.8%; }
-
-    /* Pin OBEN (herausgezogen / aktiv auf dieser Seite) */
-    .pin-btn.is-up {
-      background: var(--pin-up-bg);
-      color: #422006;
-      transform: translate(-50%, -50%) scale(1.1);
-      box-shadow:
-        0 6px 14px rgba(0, 0, 0, 0.8),
-        0 0 0 3px rgba(254, 240, 138, 0.85),
-        inset 0 2px 4px rgba(255, 255, 255, 0.85);
-    }
-
-    .pin-btn.is-up:hover {
-      transform: translate(-50%, -50%) scale(1.18);
-    }
-
-    /* Pin UNTEN (hineingedrückt / auf der anderen Seite aktiv) */
-    .pin-btn.is-down {
-      background: var(--pin-down-bg);
-      color: #cbd5e1;
-      transform: translate(-50%, -50%) scale(0.92);
-      box-shadow:
-        inset 0 4px 8px rgba(0, 0, 0, 0.95),
-        0 1px 3px rgba(255, 255, 255, 0.2);
-    }
-
-    .pin-btn.is-down:hover {
-      transform: translate(-50%, -50%) scale(1.0);
-      border-color: var(--accent);
-    }
-
-    /* ==========================================================================
-       MINI-VORSCHAU DER RÜCKSEITE (IN DER EINZELANSICHT)
-       ========================================================================== */
-    .mini-preview-card {
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 16px;
-      padding: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.5rem;
-      backdrop-filter: blur(10px);
-    }
-
-    .mini-preview-card.hidden {
-      display: none;
-    }
-
-    .mini-clock-grid {
-      width: 126px;
-      height: 126px;
-      border-radius: 50%;
-      background: var(--case-outer);
-      border: 2px solid var(--case-rim);
-      padding: 14px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(3, 1fr);
-      gap: 5px;
-      position: relative;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-    }
-
-    .mini-dial {
-      border-radius: 50%;
-      background: #f8fafc;
-      border: 1px solid #0284c7;
-      position: relative;
-    }
-
-    .mini-hand {
-      position: absolute;
-      bottom: 50%;
-      left: 50%;
-      width: 2px;
-      height: 38%;
-      background: #dc2626;
-      transform-origin: bottom center;
-      transform: translateX(-50%);
-    }
-
-    /* ==========================================================================
-       UNTERE AKTIONSLEISTE & EINKLAPPBARES BEDIENFELD
-       ========================================================================== */
-    .bottom-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 0.6rem;
-      padding: 0.65rem 1rem;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 16px;
-      backdrop-filter: blur(12px);
-      max-width: 960px;
-      width: 100%;
-    }
-
-    .drawer-panel {
-      width: 100%;
-      max-width: 960px;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 16px;
-      padding: 1rem 1.25rem;
-      backdrop-filter: blur(12px);
-      display: none;
-      flex-direction: column;
-      gap: 1rem;
-      font-size: 0.88rem;
-      line-height: 1.5;
-    }
-
-    .drawer-panel.open {
-      display: flex;
-    }
-
-    .drawer-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 1rem;
-    }
-
-    .info-card {
-      background: rgba(2, 6, 23, 0.5);
-      border: 1px solid var(--panel-border);
-      border-radius: 12px;
-      padding: 0.85rem;
-    }
-
-    .info-card h3 {
-      margin: 0 0 0.45rem 0;
-      font-size: 0.95rem;
-      color: var(--accent);
-    }
-
-    .info-card ul, .info-card ol {
-      margin: 0;
-      padding-left: 1.2rem;
-      color: #cbd5e1;
-    }
-
-    .info-card li {
-      margin-bottom: 0.3rem;
-    }
-
-    kbd {
-      background: #1e293b;
-      border: 1px solid #475569;
-      border-radius: 5px;
-      padding: 0.1rem 0.4rem;
-      font-family: monospace;
-      font-size: 0.78rem;
-      color: #f8fafc;
-    }
-
-    select {
-      background: rgba(30, 41, 59, 0.95);
-      color: var(--text-main);
-      border: 1px solid var(--panel-border);
-      border-radius: 10px;
-      padding: 0.48rem 0.7rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    @media (max-width: 600px) {
-      header { padding: 0.6rem 0.75rem; }
-      .brand span { display: none; }
-      .telemetry { gap: 0.6rem; padding: 0.35rem 0.65rem; }
-      .stat-box { min-width: 54px; }
-      .stat-value { font-size: 0.92rem; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Rubik’s Clock – 3D Mechanik-Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  /* ==========================================================================
+     1. DESIGN-TOKENS & 5 EDLE FARB-THEMES
+     ========================================================================== */
+  :root {
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Bebas Neue", Impact, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Theme 1 (Standard): Gold & Ebenholz */
+    --bg-canvas: radial-gradient(circle at 50% 15%, #2b2113 0%, #14100a 58%, #090704 100%);
+    --glass-panel: linear-gradient(155deg, rgba(36, 28, 18, 0.84), rgba(18, 14, 9, 0.94));
+    --glass-sub: rgba(12, 9, 6, 0.68);
+    --glass-border: rgba(217, 177, 90, 0.28);
+    --glass-highlight: rgba(255, 243, 201, 0.14);
+
+    --text-primary: #f7efe0;
+    --text-muted: #b0a082;
+    --accent: #e5b85c;
+    --accent-2: #f5d88e;
+    --accent-soft: rgba(229, 184, 92, 0.18);
+    --accent-glow: rgba(229, 184, 92, 0.48);
+    --on-accent: #1d1405;
+    --success: #34d399;
+
+    /* Vorderseite (Gold/Ebenholz) & Rückseite (Kupfer/Bronze) */
+    --plate-front: radial-gradient(circle at 35% 28%, #2e2416 0%, #1d160d 68%, #110d07 100%);
+    --plate-back: radial-gradient(circle at 35% 28%, #2b1a14 0%, #1b110d 68%, #100907 100%);
+    --rim-front: #e5b85c;
+    --rim-back: #d9824b;
+
+    --dial-bg: #241c11;
+    --dial-ring: #5a4726;
+    --hand-front: #f1d07a;
+    --hand-front-dark: #9c7222;
+    --hand-back: #f0a875;
+    --hand-back-dark: #9c4f21;
+
+    --pin-up-front: #fce28b;
+    --pin-up-back: #f7b98b;
+    --pin-down: #211a10;
+    --pin-stroke: #6e5932;
+
+    --knurl-tooth: #8a6c34;
+    --wheel-cap-f1: #f7df99;
+    --wheel-cap-f2: #9c701e;
+    --wheel-cap-b1: #f5bfa0;
+    --wheel-cap-b2: #9c4d21;
+
+    color-scheme: dark;
+  }
+
+  /* Theme 2: Saphir & Silber */
+  [data-theme="sapphire"] {
+    --bg-canvas: radial-gradient(circle at 50% 15%, #172a54 0%, #0a1224 58%, #040710 100%);
+    --glass-panel: linear-gradient(155deg, rgba(20, 33, 61, 0.84), rgba(10, 17, 34, 0.94));
+    --glass-sub: rgba(7, 12, 26, 0.68);
+    --glass-border: rgba(111, 179, 255, 0.28);
+    --glass-highlight: rgba(219, 234, 254, 0.16);
+
+    --text-primary: #eef5ff;
+    --text-muted: #93a8c9;
+    --accent: #6fb3ff;
+    --accent-2: #b9dcff;
+    --accent-soft: rgba(111, 179, 255, 0.2);
+    --accent-glow: rgba(111, 179, 255, 0.45);
+    --on-accent: #071224;
+
+    --plate-front: radial-gradient(circle at 35% 28%, #16294d 0%, #0d1930 68%, #070e1c 100%);
+    --plate-back: radial-gradient(circle at 35% 28%, #241947 0%, #150e2b 68%, #0b0717 100%);
+    --rim-front: #6fb3ff;
+    --rim-back: #b28cff;
+
+    --dial-bg: #15223b;
+    --dial-ring: #334d7a;
+    --hand-front: #b9dcff;
+    --hand-front-dark: #2c67ab;
+    --hand-back: #d6c2ff;
+    --hand-back-dark: #5f3ea8;
+
+    --pin-up-front: #cbe4ff;
+    --pin-up-back: #decfff;
+    --pin-down: #121c30;
+    --pin-stroke: #476699;
+
+    --knurl-tooth: #3c5b8c;
+    --wheel-cap-f1: #cbe4ff;
+    --wheel-cap-f2: #2c67ab;
+    --wheel-cap-b1: #decfff;
+    --wheel-cap-b2: #5f3ea8;
+  }
+
+  /* Theme 3: Smaragd */
+  [data-theme="emerald"] {
+    --bg-canvas: radial-gradient(circle at 50% 15%, #113829 0%, #071711 58%, #030a07 100%);
+    --glass-panel: linear-gradient(155deg, rgba(16, 43, 33, 0.84), rgba(8, 22, 17, 0.94));
+    --glass-sub: rgba(5, 16, 12, 0.68);
+    --glass-border: rgba(79, 209, 160, 0.28);
+    --glass-highlight: rgba(209, 250, 229, 0.14);
+
+    --text-primary: #e8f7f0;
+    --text-muted: #8ab09f;
+    --accent: #4fd1a0;
+    --accent-2: #a8f0d2;
+    --accent-soft: rgba(79, 209, 160, 0.2);
+    --accent-glow: rgba(79, 209, 160, 0.45);
+    --on-accent: #051710;
+
+    --plate-front: radial-gradient(circle at 35% 28%, #123628 0%, #0a2118 68%, #05120d 100%);
+    --plate-back: radial-gradient(circle at 35% 28%, #2b2412 0%, #1a150a 68%, #0d0a05 100%);
+    --rim-front: #4fd1a0;
+    --rim-back: #e0b44f;
+
+    --dial-bg: #102b20;
+    --dial-ring: #295c47;
+    --hand-front: #a8f0d2;
+    --hand-front-dark: #1d8a63;
+    --hand-back: #f5da93;
+    --hand-back-dark: #8c6a1b;
+
+    --pin-up-front: #b8f5dc;
+    --pin-up-back: #fae29c;
+    --pin-down: #0e241b;
+    --pin-stroke: #3c8769;
+
+    --knurl-tooth: #2f6e54;
+    --wheel-cap-f1: #b8f5dc;
+    --wheel-cap-f2: #1d8a63;
+    --wheel-cap-b1: #fae29c;
+    --wheel-cap-b2: #8c6a1b;
+  }
+
+  /* Theme 4: Rosé */
+  [data-theme="rose"] {
+    --bg-canvas: radial-gradient(circle at 50% 15%, #3d1b2b 0%, #1a0b12 58%, #0c0508 100%);
+    --glass-panel: linear-gradient(155deg, rgba(46, 22, 34, 0.84), rgba(24, 11, 18, 0.94));
+    --glass-sub: rgba(18, 8, 13, 0.68);
+    --glass-border: rgba(240, 143, 176, 0.28);
+    --glass-highlight: rgba(255, 228, 238, 0.14);
+
+    --text-primary: #fcebf2;
+    --text-muted: #ba9aa9;
+    --accent: #f08fb0;
+    --accent-2: #ffd0e0;
+    --accent-soft: rgba(240, 143, 176, 0.2);
+    --accent-glow: rgba(240, 143, 176, 0.45);
+    --on-accent: #260b16;
+
+    --plate-front: radial-gradient(circle at 35% 28%, #381a28 0%, #24101a 68%, #14080e 100%);
+    --plate-back: radial-gradient(circle at 35% 28%, #382117 0%, #24140e 68%, #140b07 100%);
+    --rim-front: #f08fb0;
+    --rim-back: #f5b87a;
+
+    --dial-bg: #2e1622;
+    --dial-ring: #66334b;
+    --hand-front: #ffd0e0;
+    --hand-front-dark: #b0416b;
+    --hand-back: #ffe0bd;
+    --hand-back-dark: #b36929;
+
+    --pin-up-front: #ffd9e6;
+    --pin-up-back: #ffe3c4;
+    --pin-down: #26121c;
+    --pin-stroke: #944d6c;
+
+    --knurl-tooth: #85435f;
+    --wheel-cap-f1: #ffd9e6;
+    --wheel-cap-f2: #b0416b;
+    --wheel-cap-b1: #ffe3c4;
+    --wheel-cap-b2: #b36929;
+  }
+
+  /* Theme 5: Klassisch Papier (Hell) */
+  [data-theme="paper"] {
+    color-scheme: light;
+    --bg-canvas: radial-gradient(circle at 50% 15%, #fbf7ec 0%, #ece3cc 62%, #dfd2b2 100%);
+    --glass-panel: linear-gradient(155deg, rgba(255, 251, 240, 0.92), rgba(244, 236, 214, 0.96));
+    --glass-sub: rgba(235, 224, 196, 0.72);
+    --glass-border: rgba(138, 102, 28, 0.28);
+    --glass-highlight: rgba(255, 255, 255, 0.85);
+
+    --text-primary: #261e10;
+    --text-muted: #695c42;
+    --accent: #9c680c;
+    --accent-2: #b87e14;
+    --accent-soft: rgba(156, 104, 12, 0.14);
+    --accent-glow: rgba(156, 104, 12, 0.32);
+    --on-accent: #fffaf0;
+    --success: #059669;
+
+    --plate-front: radial-gradient(circle at 35% 28%, #efe5ca 0%, #dfd1ae 68%, #cbb98e 100%);
+    --plate-back: radial-gradient(circle at 35% 28%, #ead8c5 0%, #d9c1a9 68%, #c4a78b 100%);
+    --rim-front: #9c680c;
+    --rim-back: #a84d1b;
+
+    --dial-bg: #faf5e6;
+    --dial-ring: #bfa977;
+    --hand-front: #7a4e05;
+    --hand-front-dark: #452b02;
+    --hand-back: #8f3d12;
+    --hand-back-dark: #522007;
+
+    --pin-up-front: #f5c85c;
+    --pin-up-back: #f0a875;
+    --pin-down: #cfc09b;
+    --pin-stroke: #8f7b4f;
+
+    --knurl-tooth: #a8915c;
+    --wheel-cap-f1: #f5c85c;
+    --wheel-cap-f2: #9c680c;
+    --wheel-cap-b1: #f0a875;
+    --wheel-cap-b2: #a84d1b;
+  }
+
+  /* ==========================================================================
+     2. BASIS-LAYOUT & RESPONSIVE STRUKTUR
+     ========================================================================== */
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100dvh;
+    background: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    overscroll-behavior: none;
+    overflow-x: hidden;
+  }
+
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Kopfzeile */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--glass-panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 var(--glass-highlight);
+    border-radius: 16px;
+    padding: 10px 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .brand-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    border: 1.5px solid var(--accent);
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px var(--accent-glow);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: clamp(1.9rem, 5vw, 2.75rem);
+    letter-spacing: 0.05em;
+    margin: 0;
+    color: var(--accent);
+    line-height: 0.95;
+  }
+
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* Alle Buttons & Selects >= 44x44px für Touch & Maus */
+  button, select {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 13px;
+    border-radius: 11px;
+    border: 1px solid var(--glass-border);
+    background: var(--glass-sub);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 6px rgba(0, 0, 0, 0.2);
+    transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  button:hover, select:hover {
+    border-color: var(--accent);
+  }
+
+  button:active {
+    transform: scale(0.96);
+  }
+
+  button:focus-visible, select:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  button.main {
+    background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    color: var(--on-accent);
+    border-color: var(--accent-2);
+    font-weight: 800;
+    box-shadow: 0 4px 14px var(--accent-glow), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  }
+
+  button.active-pill {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-2);
+  }
+
+  /* ==========================================================================
+     3. HAUPT-GRID: LINKS 3D-BÜHNE & SCHNELLWAHL, RECHTS STEUERPULT
+     ========================================================================== */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(300px, 0.82fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 880px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .board-column {
+    background: var(--glass-panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 var(--glass-highlight);
+    border-radius: 20px;
+    padding: clamp(12px, 2vw, 18px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* 3D-Flip-Bühne */
+  .stage {
+    perspective: 1500px;
+    width: min(100%, 490px, 64vh);
+    aspect-ratio: 1;
+    margin: 0 auto;
+    user-select: none;
+  }
+
+  .card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.78s cubic-bezier(0.28, 0.72, 0.2, 1);
+  }
+
+  .card.flipped {
+    transform: rotateY(180deg);
+  }
+
+  .side {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 34px;
+    background: var(--plate-front);
+    box-shadow:
+      0 22px 44px rgba(0, 0, 0, 0.55),
+      inset 0 2px 4px rgba(255, 255, 255, 0.25),
+      inset 0 -6px 14px rgba(0, 0, 0, 0.55);
+  }
+
+  .side.back {
+    transform: rotateY(180deg);
+    background: var(--plate-back);
+  }
+
+  .clock-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  /* SVG-Stile für Zifferblätter, Zeiger, Pins & Rändelräder */
+  .svg-plate {
+    fill: transparent;
+    stroke: var(--rim-front);
+    stroke-width: 3.5;
+  }
+
+  .back .svg-plate {
+    stroke: var(--rim-back);
+  }
+
+  .svg-rim {
+    fill: var(--dial-bg);
+    stroke: var(--dial-ring);
+    stroke-width: 2.2;
+  }
+
+  .svg-rim.coupled {
+    stroke: var(--accent-2);
+    stroke-width: 3;
+    filter: drop-shadow(0 0 5px var(--accent-glow));
+  }
+
+  .svg-tick {
+    stroke: var(--text-muted);
+    stroke-linecap: round;
+  }
+
+  .svg-tick.twelve {
+    stroke: #f43f5e;
+  }
+
+  .svg-hand {
+    fill: var(--hand-front);
+    stroke: var(--hand-front-dark);
+    stroke-width: 0.7;
+    transition: transform 0.36s cubic-bezier(0.28, 1.28, 0.48, 1);
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+  }
+
+  .back .svg-hand {
+    fill: var(--hand-back);
+    stroke: var(--hand-back-dark);
+  }
+
+  .svg-num {
+    fill: var(--text-muted);
+    font: 700 9.5px var(--font-sans);
+    text-anchor: middle;
+    display: none;
+    pointer-events: none;
+  }
+
+  .shownum .svg-num {
+    display: block;
+  }
+
+  .svg-hub {
+    fill: var(--text-primary);
+    stroke: rgba(0, 0, 0, 0.5);
+    stroke-width: 1;
+  }
+
+  /* 3D-Hub-Pins */
+  .svg-pin {
+    cursor: pointer;
+  }
+
+  .svg-pin .pin-ring {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 2;
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .svg-pin.up .pin-ring {
+    opacity: 0.85;
+    transform: scale(1.22);
+  }
+
+  .svg-pin .pin-body {
+    fill: var(--pin-down);
+    stroke: var(--pin-stroke);
+    stroke-width: 2.2;
+    transition: fill 0.25s ease, stroke 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .svg-pin.up .pin-body {
+    fill: var(--pin-up-front);
+    stroke: #ffffff;
+    transform: scale(1.16);
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.65));
+  }
+
+  .back .svg-pin.up .pin-body {
+    fill: var(--pin-up-back);
+  }
+
+  .svg-pin .pin-hl {
+    fill: #ffffff;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    pointer-events: none;
+  }
+
+  .svg-pin.up .pin-hl {
+    opacity: 0.65;
+  }
+
+  /* Geriffelte Eck-Rändelräder */
+  .svg-wheel {
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .svg-wheel .wheel-spin {
+    transition: transform 0.36s cubic-bezier(0.28, 1.2, 0.48, 1);
+  }
+
+  .svg-wheel:hover .wheel-cap {
+    filter: brightness(1.16);
+  }
+
+  .svg-knurl {
+    fill: none;
+    stroke: var(--knurl-tooth);
+    stroke-width: 6.5;
+    stroke-dasharray: 3.1 3.3;
+  }
+
+  .svg-wbase {
+    fill: var(--dial-bg);
+    stroke: rgba(0, 0, 0, 0.5);
+    stroke-width: 1;
+  }
+
+  .svg-warrow {
+    fill: var(--on-accent);
+  }
+
+  /* ==========================================================================
+     4. TOUCH-DIREKTSTEUERUNG UNTER DER UHR (4 PINS & 4 RÄDER FÜR SMARTPHONES)
+     ========================================================================== */
+  .touch-deck {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .pin-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+
+  .pin-quick-btn {
+    min-height: 44px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+    font-size: 0.78rem;
+  }
+
+  .pin-quick-btn small {
+    font-size: 0.64rem;
+    opacity: 0.85;
+  }
+
+  .pin-quick-btn.is-up {
+    background: var(--accent-soft);
+    border-color: var(--accent-2);
+    color: var(--accent-2);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  .wheel-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+
+  @media (max-width: 540px) {
+    .wheel-bar {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .wheel-unit {
+    background: var(--glass-sub);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .wheel-unit span {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .wheel-unit-btns {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .wheel-unit-btns button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+
+  /* Klickbare Live-Mini-Vorschau der anderen Seite */
+  .mini-preview-btn {
+    width: 100%;
+    min-height: 206px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: left;
+    border-radius: 18px;
+    border: 1.5px solid var(--glass-border);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3), inset 0 1px 0 var(--glass-highlight);
+  }
+
+  .mini-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .mini-preview-btn svg {
+    width: 190px;
+    height: 190px;
+    flex-shrink: 0;
+    border-radius: 24px;
+    background: var(--plate-back);
+    box-shadow:
+      0 10px 22px rgba(0, 0, 0, 0.5),
+      inset 0 1px 3px rgba(255, 255, 255, 0.22);
+  }
+
+  .mini-preview-btn.is-front svg {
+    background: var(--plate-front);
+  }
+
+  .mini-preview-btn svg * {
+    pointer-events: none;
+  }
+
+  .mini-preview-btn .svg-hand,
+  .mini-preview-btn .wheel-spin {
+    transition: none;
+  }
+
+  .mini-preview-btn .svg-num {
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+
+  .mini-title {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    display: block;
+    line-height: 1.05;
+    margin-bottom: 4px;
+  }
+
+  .mini-sub {
+    font-size: 0.92rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+    display: block;
+  }
+
+  .mini-flip-badge {
+    font-size: 1.45rem;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 600px) {
+    .mini-preview-btn {
+      min-height: 164px;
+      padding: 11px 13px;
+      gap: 12px;
+    }
+
+    .mini-left {
+      gap: 13px;
+    }
+
+    .mini-preview-btn svg {
+      width: 145px;
+      height: 145px;
+      border-radius: 20px;
+    }
+
+    .mini-title {
+      font-size: 1.45rem;
+    }
+
+    .mini-sub {
+      font-size: 0.82rem;
+    }
+  }
+</style>
 </head>
-<body data-theme="classic">
-
-  <!-- KOPFZEILE MIT TIMER, ZUGZÄHLER & VIEW-OPTIONEN -->
-  <header>
+<body data-theme="ebony">
+<main>
+  <!-- KOPFZEILE -->
+  <header class="topbar">
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
           <circle cx="12" cy="12" r="9"/>
-          <polyline points="12 7 12 12 15 14"/>
+          <polyline points="12 7 12 12 15.5 14"/>
         </svg>
       </div>
       <div>
         <h1>Rubik’s Clock</h1>
-        <span>Mechanische WCA-Simulation</span>
+        <p class="subtitle">Zwei Seiten · Vier Stifte · Acht Rändelräder · Alle 18 Zeiger auf 12:00</p>
       </div>
     </div>
 
-    <div class="telemetry" role="status" aria-live="polite">
-      <div class="stat-box">
-        <span class="stat-label">Zeit</span>
-        <span id="timerDisplay" class="stat-value">00:00.00</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">Züge</span>
-        <span id="moveCountDisplay" class="stat-value">0</span>
-      </div>
-      <div class="stat-box">
-        <span class="stat-label">Bestzeit</span>
-        <span id="bestTimeDisplay" class="stat-value">--:--.--</span>
-      </div>
-    </div>
-
-    <div class="header-actions">
-      <button id="btnViewSingle" class="active-toggle" title="Einzelansicht mit Wenden (y2)">Einzel-Ansicht</button>
-      <button id="btnViewDual" title="Vorder- und Rückseite nebeneinander">Doppel-Ansicht</button>
-      <button id="btnSound" title="Klick-Sounds ein-/ausschalten">🔊 Ton</button>
-      <button id="btnFullscreen" title="Vollbild umschalten">⛶ Vollbild</button>
+    <div class="top-actions">
+      <select id="selTheme" aria-label="Farb-Theme auswählen">
+        <option value="ebony">Gold &amp; Ebenholz</option>
+        <option value="sapphire">Saphir &amp; Silber</option>
+        <option value="emerald">Smaragd</option>
+        <option value="rose">Rosé</option>
+        <option value="paper">Klassisch Papier</option>
+      </select>
+      <button type="button" id="bSound" class="active-pill" aria-pressed="true">Ton: An</button>
+      <button type="button" id="bFull">Vollbild</button>
     </div>
   </header>
 
-  <!-- SCRAMBLE-ANZEIGE -->
-  <div class="scramble-bar">
-    <strong>WCA-Scramble:</strong>
-    <span id="scrambleDisplay" class="scramble-text">Bereit – Klicke auf „Mischen (Scramble)“</span>
-  </div>
-
-  <!-- GRATULATIONSBANNER BEI LÖSUNG -->
-  <div id="solvedBanner" class="solved-banner">
-    <span>🎉 Gelöst! Alle 18 Uhren stehen auf 12:00 Uhr!</span>
-    <span id="solvedSummary"></span>
-    <button class="primary" onclick="scrambleClock()">Nächstes Scramble</button>
-  </div>
-
-  <!-- HAUPTSPIELFELD -->
-  <main>
-    <div class="stage-wrapper">
-      <!-- MODUS 1: EINZELANSICHT MIT FLIP-ANIMATION -->
-      <div id="singleViewContainer" class="single-view-container">
-        <span id="singleSideBadge" class="side-badge">Vorderseite (Front)</span>
-        <div id="singleClockStage" class="single-clock-stage">
-          <div id="clockFrontSingle" class="clock-face-panel"></div>
-          <div id="clockBackSingle" class="clock-face-panel hidden"></div>
+  <!-- HAUPTBEREICH -->
+  <div class="layout">
+    <!-- LINKE SPALTE: 3D-UHR + TOUCH-SCHNELLWAHL + LIVE-VORSCHAU -->
+    <section class="board-column" aria-label="Spielfeld">
+      <div class="stage" id="stageArea">
+        <div class="card" id="card">
+          <div class="side front">
+            <svg id="svgF" class="clock-svg" viewBox="0 0 360 360" aria-label="Vorderseite von Rubik's Clock"></svg>
+          </div>
+          <div class="side back">
+            <svg id="svgB" class="clock-svg" viewBox="0 0 360 360" aria-label="Rückseite von Rubik's Clock"></svg>
+          </div>
         </div>
       </div>
 
-      <!-- MINI-VORSCHAU DER ANDEREN SEITE (IN EINZELANSICHT) -->
-      <div id="miniPreviewCard" class="mini-preview-card">
-        <span id="miniPreviewLabel" class="stat-label">Rückseite (Vorschau)</span>
-        <div id="miniClockGrid" class="mini-clock-grid"></div>
-        <button id="btnQuickFlip" style="width: 100%; justify-content: center;">🔄 Umdrehen (y2)</button>
-      </div>
-
-      <!-- MODUS 2: DOPPEL-ANSICHT (BEIDE SEITEN NEBENEINANDER) -->
-      <div id="dualContainer" class="dual-container">
-        <div class="dual-slot">
-          <span class="side-badge">Vorderseite (Front)</span>
-          <div id="clockFrontDual"></div>
-        </div>
-        <div class="dual-slot">
-          <span class="side-badge back">Rückseite (Back)</span>
-          <div id="clockBackDual"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- HAUPTSTEUERUNG -->
-    <div class="bottom-controls">
-      <button id="btnScramble" class="primary">🔀 Mischen (Scramble)</button>
-      <button id="btnFlipMain">🔄 Umdrehen (Space / F)</button>
-      <button id="btnUndo" disabled>↩ Rückgängig</button>
-      <button id="btnReset">⏹ Zurücksetzen (12:00)</button>
-
-      <select id="themeSelect" aria-label="Farb-Theme wählen">
-        <option value="classic">Theme: Klassisch Blau</option>
-        <option value="carbon">Theme: Dunkel / Carbon</option>
-        <option value="wood">Theme: Holz / Retro</option>
-      </select>
-
-      <button id="btnToggleInspection" title="15 Sekunden WCA-Inspektion vor dem Start aktivieren">⏱ Inspektion: Aus</button>
-      <button id="btnToggleDrawer">📖 Anleitung & Tastatur</button>
-    </div>
-
-    <!-- EINKLAPPBARE ANLEITUNG & LÖSUNGSHILFE -->
-    <section id="helpDrawer" class="drawer-panel" aria-label="Anleitung und Lösungsstrategie">
-      <div class="drawer-grid">
-        <div class="info-card">
-          <h3>⚙️ Mechanik von Rubik’s Clock</h3>
-          <ul>
-            <li><strong>4 Pins (Stifte):</strong> Ein Pin ragt immer auf einer Seite heraus (<strong>OBEN / gelb</strong>) und ist auf der gegenüberliegenden Seite eingedrückt (<strong>UNTEN / dunkel</strong>).</li>
-            <li><strong>Eckräder drehen:</strong> Drehst du ein Rad an einer Ecke, deren Pin <strong>OBEN</strong> ist, bewegen sich alle Uhren auf der aktuellen Seite, die an <em>irgendeinen</em> oberen Pin angrenzen – plus die entsprechenden Eckuhren auf der Rückseite.</li>
-            <li><strong>Umdrehen (y2):</strong> Beim Wenden um die vertikale Achse werden Links und Rechts gespiegelt (Front UL ↔ Back UR).</li>
-          </ul>
+      <!-- Smartphone- & Desktop-Schnellwahl für die 4 Pins & 4 Eckräder -->
+      <div class="touch-deck">
+        <div class="pin-bar" role="group" aria-label="Pins umschalten">
+          <button type="button" class="pin-quick-btn is-up" id="qPin0" data-pin="0">Pin UL (1)<small>OBEN</small></button>
+          <button type="button" class="pin-quick-btn is-up" id="qPin1" data-pin="1">Pin UR (2)<small>OBEN</small></button>
+          <button type="button" class="pin-quick-btn is-up" id="qPin2" data-pin="2">Pin DL (3)<small>OBEN</small></button>
+          <button type="button" class="pin-quick-btn is-up" id="qPin3" data-pin="3">Pin DR (4)<small>OBEN</small></button>
         </div>
 
-        <div class="info-card">
-          <h3>⌨️ Maus- & Tastatursteuerung</h3>
-          <ul>
-            <li><strong>Maus / Touch:</strong> Klicke direkt auf die <strong>4 Pins</strong> zum Umschalten. Klicke auf <strong>−</strong> / <strong>+</strong> an den Eckrädern (oder nutze das Mausrad über einer Ecke) zum Drehen.</li>
-            <li><strong>Pins umschalten:</strong> <kbd>1</kbd> (UL), <kbd>2</kbd> (UR), <kbd>3</kbd> (DL), <kbd>4</kbd> (DR)</li>
-            <li><strong>Eckräder drehen:</strong> <kbd>Q</kbd> (UL), <kbd>W</kbd> (UR), <kbd>A</kbd> (DL), <kbd>S</kbd> (DR) (+1h, mit <kbd>Shift</kbd> −1h) oder <kbd>←</kbd>/<kbd>→</kbd></li>
-            <li><strong>Umdrehen:</strong> <kbd>Leertaste</kbd> / <kbd>F</kbd> &nbsp;|&nbsp; <strong>Undo:</strong> <kbd>Z</kbd></li>
-          </ul>
-        </div>
-
-        <div class="info-card">
-          <h3>🧩 Klassische 2-Phasen-Lösung</h3>
-          <ol>
-            <li><strong>Kreuz auf der Vorderseite:</strong> Löse zuerst die 4 Kantenuhren und die Zentrumsuhr auf 12:00 Uhr, indem du nacheinander jeweils einen Pin hochdrückst und die Kanten an das Zentrum angleichst.</li>
-            <li><strong>Umdrehen (y2) & Kreuz auf der Rückseite:</strong> Wende die Clock. Löse nun auf der Rückseite ebenfalls das Plus-Kreuz (Mitte + 4 Kanten) auf 12:00 Uhr – dabei bleiben die bereits gelösten Kanten der Vorderseite unberührt!</li>
-            <li><strong>Die 4 Ecken angleichen:</strong> Drücke alle 4 Pins nach unten, lasse dann nacheinander einen Pin unten und drehe die 3 verbundenen Ecken, bis alle 18 Uhren auf 12:00 Uhr stehen.</li>
-          </ol>
+        <div class="wheel-bar" role="group" aria-label="Eckräder direkt drehen">
+          <div class="wheel-unit">
+            <span>Rad UL (Oben Links)</span>
+            <div class="wheel-unit-btns">
+              <button type="button" data-wcorner="0" data-wdir="-1" aria-label="Rad Oben Links gegen Uhrzeigersinn">−</button>
+              <button type="button" data-wcorner="0" data-wdir="1" aria-label="Rad Oben Links im Uhrzeigersinn">+</button>
+            </div>
+          </div>
+          <div class="wheel-unit">
+            <span>Rad UR (Oben Rechts)</span>
+            <div class="wheel-unit-btns">
+              <button type="button" data-wcorner="2" data-wdir="-1" aria-label="Rad Oben Rechts gegen Uhrzeigersinn">−</button>
+              <button type="button" data-wcorner="2" data-wdir="1" aria-label="Rad Oben Rechts im Uhrzeigersinn">+</button>
+            </div>
+          </div>
+          <div class="wheel-unit">
+            <span>Rad DL (Unten Links)</span>
+            <div class="wheel-unit-btns">
+              <button type="button" data-wcorner="6" data-wdir="-1" aria-label="Rad Unten Links gegen Uhrzeigersinn">−</button>
+              <button type="button" data-wcorner="6" data-wdir="1" aria-label="Rad Unten Links im Uhrzeigersinn">+</button>
+            </div>
+          </div>
+          <div class="wheel-unit">
+            <span>Rad DR (Unten Rechts)</span>
+            <div class="wheel-unit-btns">
+              <button type="button" data-wcorner="8" data-wdir="-1" aria-label="Rad Unten Rechts gegen Uhrzeigersinn">−</button>
+              <button type="button" data-wcorner="8" data-wdir="1" aria-label="Rad Unten Rechts im Uhrzeigersinn">+</button>
+            </div>
+          </div>
         </div>
       </div>
+
+      <!-- Klickbare Live-Mini-Vorschau der jeweils anderen Seite -->
+      <button type="button" class="mini-preview-btn" id="mini" title="Andere Seite ansehen und umdrehen">
+        <div class="mini-left">
+          <svg id="svgM" viewBox="0 0 360 360" aria-hidden="true"></svg>
+          <div>
+            <span class="mini-title" id="miniLbl">Rückseite (y2)</span>
+            <span class="mini-sub">Große Live-Ansicht der Gegenseite · Tippen oder Wischen zum Umdrehen</span>
+          </div>
+        </div>
+        <span class="mini-flip-badge" aria-hidden="true">⇄</span>
+      </button>
     </section>
-  </main>
 
-  <script>
-    /* ==========================================================================
-       1. PHYSIKALISCHES MODELL & MATHEMATISCHE KOPPLUNG VON RUBIK'S CLOCK
-       ========================================================================== */
-    const PIN_KEYS = ["UL", "UR", "DL", "DR"];
+    <!-- RECHTE SPALTE: TELEMETRIE, TIMER, AKTIONEN & ANLEITUNG -->
+    <aside class="panel" id="panel" aria-label="Steuerung und Statistiken">
+      <div class="stats">
+        <div><b id="sMoves">0</b><span>Züge</span></div>
+        <div><b id="sTime">0:00</b><span>Zeit</span></div>
+        <div><b id="sSide">Vorne</b><span>Seite</span></div>
+      </div>
 
-    // Mapping: Welcher Pin auf der Front entspricht welchem Pin auf der Rückseite (nach Y-Flip)?
-    const FLIP_PIN_MAP = {
-      UL: "UR",
-      UR: "UL",
-      DL: "DR",
-      DR: "DL"
-    };
+      <div class="best-row">
+        <span>Bestzeit (gemischtes Spiel): <strong id="sBest" style="color:var(--text-primary);">–</strong></span>
+        <span id="sStatusBadge" style="color:var(--success); font-weight:700;">Gelöst</span>
+      </div>
 
-    // 2x2-Uhrenblöcke, die an den jeweiligen Pin (aus Sicht der jeweiligen Seite) angrenzen
-    const PIN_CLOCKS = {
-      UL: [0, 1, 3, 4],
-      UR: [1, 2, 4, 5],
-      DL: [3, 4, 6, 7],
-      DR: [4, 5, 7, 8]
-    };
+      <div class="status-banner" id="msg" role="status" aria-live="polite">
+        Klicke auf ein Rändelrad oder einen Stift.
+      </div>
 
-    // Eck-Uhr-Index auf jeder Seite für jeden Pin
-    const PIN_CORNER_INDEX = {
-      UL: 0,
-      UR: 2,
-      DL: 6,
-      DR: 8
-    };
+      <div class="action-grid">
+        <button type="button" class="main" id="bMix">WCA-Mischen (M)</button>
+        <button type="button" id="bFlip">Umdrehen (Space)</button>
+        <button type="button" id="bUndo">Rückgängig (U)</button>
+        <button type="button" id="bReset">Auf 12:00 (R)</button>
+      </div>
 
-    // Spielzustand
-    const state = {
-      frontClocks: new Array(9).fill(0),
-      backClocks: new Array(9).fill(0),
-      // Pin-Zustand aus Sicht der Vorderseite: true = OBEN (herausgezogen), false = UNTEN (hineingedrückt)
-      frontPinsUp: {
-        UL: true,
-        UR: true,
-        DL: true,
-        DR: true
-      },
-      frontAngles: new Array(9).fill(0),
-      backAngles: new Array(9).fill(0),
+      <div>
+        <h2 class="section-label">Drehschritte (Stunden pro Klick)</h2>
+        <div class="seg" id="steps" role="group" aria-label="Drehschritte wählen"></div>
+      </div>
 
-      isFlipped: false,      // true = Rückseite wird in der Einzelansicht angezeigt
-      viewMode: "single",    // "single" oder "dual"
-      soundEnabled: true,
-      inspectionEnabled: false,
-      lastFocusedCorner: "UL",
+      <div class="options-row">
+        <button type="button" id="bDir" style="flex:1;">Richtung: im Uhrzeigersinn</button>
+        <label class="chk-label">
+          <input type="checkbox" id="cNum">
+          <span>Zahlen (1–12)</span>
+        </label>
+      </div>
 
-      history: [],
+      <details>
+        <summary>Spielanleitung, Mechanik &amp; Lösungsstrategie</summary>
+        <ul>
+          <li><strong>Drehräder:</strong> Tippen/Klicken dreht in der gewählten Richtung; Rechtsklick oder Wischen über ein Rad dreht in die Gegenrichtung.</li>
+          <li><strong>3D-Stifte (Pins):</strong> Ein Stift ist auf der aktuellen Seite <em>oben</em> (leuchtend) oder <em>unten</em> (versenkt). Oben auf der Vorderseite bedeutet automatisch unten auf der Rückseite.</li>
+          <li><strong>Gruppenkopplung:</strong> Steht der Stift eines gedrehten Rades <em>oben</em>, bewegen sich alle 2×2-Blöcke sämtlicher Pins mit, die auf dieser Seite ebenfalls <em>oben</em> stehen. Steht er <em>unten</em>, überträgt sich die Drehung auf die Rückseite und koppelt dort alle oben stehenden Pins.</li>
+          <li><strong>Durchgehende Ecken:</strong> Die 4 Eckuhren gehen physisch durch das Gehäuse – vorne und hinten sind sie dieselbe Uhr (gespiegelt und entgegengesetzt).</li>
+          <li><strong>Lösungsstrategie:</strong> 1) Alle Stifte hochstellen und die 4 Kantenuhren der Vorderseite an die Mitte angleichen. 2) Umdrehen (<code>y2</code>) und das Kreuz auf der Rückseite angleichen. 3) Jeweils einen Eckstift herunterdrücken, um die Ecken anzugleichen, und am Ende mit allen Stiften oben auf 12:00 drehen.</li>
+          <li><strong>Tastatur:</strong> <code>1</code>–<code>4</code> = Pins umschalten, <code>Leertaste</code> = Umdrehen, <code>M</code> = Mischen, <code>U</code> = Rückgängig, <code>R</code> = Zurücksetzen, <code>T</code> = Theme, <code>F</code> = Vollbild.</li>
+        </ul>
+      </details>
+    </aside>
+  </div>
+</main>
 
-      isScrambled: false,
-      timerStatus: "idle",   // "idle" | "inspection" | "running" | "solved"
-      timerStartTime: 0,
-      inspectionStartTime: 0,
-      elapsedMs: 0,
-      timerInterval: null,
-      moveCount: 0,
-      bestTimeMs: null
-    };
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const SP = 104;
+  const C0 = 76;
+  const P0 = 128;
 
-    /* ==========================================================================
-       2. WEB AUDIO API (MECHANISCHE KLICK- & RASTGERÄUSCHE)
-       ========================================================================== */
-    let audioCtx = null;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, parent = null, text = "") => {
+    const node = document.createElementNS(NS, tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    if (text) node.textContent = text;
+    if (parent) parent.appendChild(node);
+    return node;
+  };
 
-    function playMechanicalSound(type) {
-      if (!state.soundEnabled) return;
-      try {
-        if (!audioCtx) {
-          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx.state === "suspended") {
-          audioCtx.resume();
-        }
+  // Spielzustand (exakt wie im Referenzmodell)
+  const st = {
+    a: Array(9).fill(0),   // Vorderseite: Winkel in Grad (Vielfache von 30°)
+    b: Array(9).fill(0),   // Rückseite: Winkel in Grad (Nicht-Ecken eigenständig)
+    p: [1, 1, 1, 1],       // Pins vorne: 1 = oben, 0 = unten (UL, UR, DL, DR)
+    step: 1,               // 1..6 Stunden pro Klick
+    dir: 1,                // +1 = im Uhrzeigersinn, -1 = gegen Uhrzeigersinn
+    moves: 0,
+    t0: 0,
+    run: false,
+    mixed: false,
+    bestSec: null,
+    sound: true,
+    hist: [],
+    flipped: false,
+    mf: "back"
+  };
 
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+  // 2x2-Block um Pin k (0: UL, 1: UR, 2: DL, 3: DR)
+  const blk = (k) => {
+    const i = (k >> 1) * 3 + (k & 1);
+    return [i, i + 1, i + 3, i + 4];
+  };
 
-        if (type === "pin") {
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(190, now + 0.055);
-          gain.gain.setValueAtTime(0.24, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + 0.065);
-        } else if (type === "tick") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(980, now);
-          osc.frequency.exponentialRampToValueAtTime(420, now + 0.03);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + 0.04);
-        } else if (type === "flip") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(220, now);
-          osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
-          gain.gain.setValueAtTime(0.08, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + 0.14);
-        } else if (type === "solved") {
-          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.type = "triangle";
-            o.frequency.setValueAtTime(freq, now + idx * 0.07);
-            g.gain.setValueAtTime(0.14, now + idx * 0.07);
-            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.35);
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.start(now + idx * 0.07);
-            o.stop(now + idx * 0.07 + 0.38);
-          });
-        }
-      } catch (e) {}
-    }
+  const CN = [0, 2, 6, 8];               // Durchgehende Eckuhren
+  const KP = { 0: 0, 2: 1, 6: 2, 8: 3 }; // Eck-Index -> Pin-Index
+  const NC = [1, 3, 4, 5, 7];            // Eigenständige Kanten- & Mitteluhren
 
-    /* ==========================================================================
-       3. EXAKTE SPIELLOGIK (PIN-TOGGLE & ECKRAD-DREHUNG)
-       ========================================================================== */
-    function mod12(n) {
-      return ((n % 12) + 12) % 12;
-    }
+  const hands = {};
+  const rims = {};
+  const nums = {};
+  const pinEl = {};
+  const wheelEl = {};
 
-    /**
-     * Schaltet einen Pin auf der angegebenen Seite ("front" oder "back") um.
-     */
-    function togglePin(side, localPinKey, recordUndo = true) {
-      const frontPinKey = side === "front" ? localPinKey : FLIP_PIN_MAP[localPinKey];
+  const sides = () => [["front", "front"], ["back", "back"], ["mini", st.mf]];
+  const mod = (n, m) => ((n % m) + m) % m;
 
-      if (recordUndo) {
-        pushHistory();
+  // Dezenter Web-Audio-Klicksound ohne externe URLs
+  let audioCtx = null;
+  function playClick(freq = 640) {
+    if (!st.sound) return;
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (!audioCtx) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.055, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.032);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.035);
+    } catch (_) {}
+  }
+
+  // Baut Vorderseite, Rückseite oder Mini-Vorschau als hochauflösendes SVG auf
+  function build(face, svgId, key) {
+    key = key || face;
+    const svg = $(svgId);
+    svg.innerHTML = "";
+    svg.setAttribute("class", (key === "mini" ? "" : "clock-svg ") + face);
+
+    hands[key] = [];
+    rims[key] = [];
+    nums[key] = [];
+    pinEl[key] = [];
+
+    const defs = el("defs", {}, svg);
+    const grad = el("radialGradient", { id: "g" + key, cx: ".34", cy: ".28", r: ".88" }, defs);
+    el("stop", {
+      offset: "0",
+      style: "stop-color:" + (face === "front" ? "var(--wheel-cap-f1)" : "var(--wheel-cap-b1)")
+    }, grad);
+    el("stop", {
+      offset: "1",
+      style: "stop-color:" + (face === "front" ? "var(--wheel-cap-f2)" : "var(--wheel-cap-b2)")
+    }, grad);
+
+    el("rect", { class: "svg-plate", x: 2, y: 2, width: 356, height: 356, rx: 32 }, svg);
+
+    // 9 Zifferblätter (3x3)
+    for (let i = 0; i < 9; i++) {
+      const col = i % 3;
+      const row = (i / 3) | 0;
+      const dc = face === "front" ? col : 2 - col;
+      const cx = C0 + SP * dc;
+      const cy = C0 + SP * row;
+
+      const gr = el("g", { transform: `translate(${cx},${cy})` }, svg);
+      rims[key][i] = el("circle", { class: "svg-rim", r: 40 }, gr);
+
+      // 12 Stunden-Markierungen (12 Uhr hervorgehoben)
+      for (let k = 0; k < 12; k++) {
+        const isTwelve = k === 0;
+        const isMajor = k % 3 === 0;
+        el("line", {
+          class: "svg-tick" + (isTwelve ? " twelve" : ""),
+          x1: 0,
+          y1: isTwelve ? -31.5 : (isMajor ? -33.5 : -35),
+          x2: 0,
+          y2: -38,
+          "stroke-width": isTwelve ? 3.6 : (isMajor ? 2.6 : 1.4),
+          transform: `rotate(${k * 30})`
+        }, gr);
       }
 
-      state.frontPinsUp[frontPinKey] = !state.frontPinsUp[frontPinKey];
-      state.lastFocusedCorner = localPinKey;
-      playMechanicalSound("pin");
-      renderAll();
+      nums[key][i] = el("text", { class: "svg-num", x: 0, y: 23 }, gr, "12");
+
+      // Zeiger mit Pfeilspitze & Gegengewicht
+      const h = el("g", { class: "svg-hand" }, gr);
+      el("polygon", {
+        points: "0,-32 6.8,-12 2.4,-12 2.4,11 -2.4,11 -2.4,-12 -6.8,-12"
+      }, h);
+      el("circle", { r: 5.2, class: "svg-hub" }, gr);
+      hands[key][i] = h;
     }
 
-    /**
-     * Dreht ein Eckrad auf der angegebenen Seite ("front" oder "back") um `deltaHours`.
-     */
-    function turnWheel(side, localPinKey, deltaHours, options = {}) {
-      const { recordUndo = true, isScrambleMove = false } = options;
-      if (deltaHours === 0) return;
+    // 4 Stifte (Pins)
+    [0, 1, 2, 3].forEach((k) => {
+      const bc = face === "front" ? (k & 1) : 1 - (k & 1);
+      const br = k >> 1;
+      const o = el("g", { transform: `translate(${P0 + SP * bc},${P0 + SP * br})` }, svg);
+      const pg = el("g", { class: "svg-pin" }, o);
 
-      if (recordUndo) {
-        pushHistory();
-      }
+      el("circle", { class: "pin-ring", r: 17 }, pg);
+      el("circle", { cx: 2, cy: 3.5, r: 14, fill: "#00000077" }, pg);
+      el("circle", { class: "pin-body", r: 12 }, pg);
+      el("circle", { class: "pin-hl", cx: -3.5, cy: -3.5, r: 4.2 }, pg);
+      el("title", {}, pg, "Stift umschalten");
 
-      state.lastFocusedCorner = localPinKey;
-
-      const frontPinOfTurn = side === "front" ? localPinKey : FLIP_PIN_MAP[localPinKey];
-      const isTurnedPinUpOnFront = state.frontPinsUp[frontPinOfTurn];
-
-      // Alle Front-Pins, die denselben Zustand (OBEN oder UNTEN) wie der gedrehte Pin haben, sind gekoppelt
-      const coupledFrontPins = PIN_KEYS.filter(
-        p => state.frontPinsUp[p] === isTurnedPinUpOnFront
-      );
-
-      const frontDelta = side === "front" ? deltaHours : -deltaHours;
-      const backDelta = -frontDelta;
-
-      const frontAffected = new Set();
-      const backAffected = new Set();
-
-      coupledFrontPins.forEach(fPin => {
-        const bPin = FLIP_PIN_MAP[fPin];
-        if (state.frontPinsUp[fPin]) {
-          PIN_CLOCKS[fPin].forEach(idx => frontAffected.add(idx));
-          backAffected.add(PIN_CORNER_INDEX[bPin]);
-        } else {
-          PIN_CLOCKS[bPin].forEach(idx => backAffected.add(idx));
-          frontAffected.add(PIN_CORNER_INDEX[fPin]);
-        }
-      });
-
-      frontAffected.forEach(idx => {
-        state.frontClocks[idx] = mod12(state.frontClocks[idx] + frontDelta);
-        state.frontAngles[idx] += frontDelta * 30;
-      });
-
-      backAffected.forEach(idx => {
-        state.backClocks[idx] = mod12(state.backClocks[idx] + backDelta);
-        state.backAngles[idx] += backDelta * 30;
-      });
-
-      if (!isScrambleMove) {
-        playMechanicalSound("tick");
-        state.moveCount++;
-        handleTimerOnMove();
-        renderAll();
-        checkSolvedState();
-      }
-    }
-
-    function pushHistory() {
-      state.history.push({
-        frontClocks: [...state.frontClocks],
-        backClocks: [...state.backClocks],
-        frontPinsUp: { ...state.frontPinsUp },
-        frontAngles: [...state.frontAngles],
-        backAngles: [...state.backAngles],
-        moveCount: state.moveCount
-      });
-      if (state.history.length > 200) {
-        state.history.shift();
-      }
-    }
-
-    function undoMove() {
-      if (state.history.length === 0) return;
-      const prev = state.history.pop();
-      state.frontClocks = prev.frontClocks;
-      state.backClocks = prev.backClocks;
-      state.frontPinsUp = prev.frontPinsUp;
-      state.frontAngles = prev.frontAngles;
-      state.backAngles = prev.backAngles;
-      state.moveCount = prev.moveCount;
-      playMechanicalSound("tick");
-      renderAll();
-    }
-
-    /* ==========================================================================
-       4. WCA-KONFORMER SCRAMBLER
-       ========================================================================== */
-    function formatWcaMove(label, val) {
-      if (val === 0) return `${label}0+`;
-      return val > 0 ? `${label}${val}+` : `${label}${Math.abs(val)}-`;
-    }
-
-    function setPinsForMove(side, upPinsList) {
-      PIN_KEYS.forEach(localPin => {
-        const frontPin = side === "front" ? localPin : FLIP_PIN_MAP[localPin];
-        state.frontPinsUp[frontPin] = upPinsList.includes(localPin);
-      });
-    }
-
-    function scrambleClock() {
-      resetTimer();
-      state.history = [];
-      state.moveCount = 0;
-      document.getElementById("solvedBanner").classList.remove("visible");
-
-      state.frontClocks.fill(0);
-      state.backClocks.fill(0);
-      state.frontAngles.fill(0);
-      state.backAngles.fill(0);
-
-      const randTurn = () => Math.floor(Math.random() * 12) - 5;
-      const scrambleTokens = [];
-
-      const applyWcaStep = (side, label, upPins, wheelToTurn) => {
-        const val = randTurn();
-        setPinsForMove(side, upPins);
-        turnWheel(side, wheelToTurn, val, { recordUndo: false, isScrambleMove: true });
-        scrambleTokens.push(formatWcaMove(label, val));
-      };
-
-      // Phase 1: Vorderseite
-      applyWcaStep("front", "UR", ["UR"], "UR");
-      applyWcaStep("front", "DR", ["DR"], "DR");
-      applyWcaStep("front", "DL", ["DL"], "DL");
-      applyWcaStep("front", "UL", ["UL"], "UL");
-      applyWcaStep("front", "U", ["UL", "UR"], "UR");
-      applyWcaStep("front", "R", ["UR", "DR"], "DR");
-      applyWcaStep("front", "D", ["DL", "DR"], "DL");
-      applyWcaStep("front", "L", ["UL", "DL"], "UL");
-      applyWcaStep("front", "ALL", ["UL", "UR", "DL", "DR"], "UR");
-
-      scrambleTokens.push("y2");
-
-      // Phase 2: Rückseite
-      applyWcaStep("back", "U", ["UL", "UR"], "UR");
-      applyWcaStep("back", "R", ["UR", "DR"], "DR");
-      applyWcaStep("back", "D", ["DL", "DR"], "DL");
-      applyWcaStep("back", "L", ["UL", "DL"], "UL");
-      applyWcaStep("back", "ALL", ["UL", "UR", "DL", "DR"], "UR");
-
-      // Phase 3: Finale zufällige Pin-Stellung
-      const finalUpPinsBack = [];
-      ["UR", "DR", "DL", "UL"].forEach(pin => {
-        if (Math.random() < 0.5) {
-          finalUpPinsBack.push(pin);
-          scrambleTokens.push(pin);
-        }
-      });
-      setPinsForMove("back", finalUpPinsBack);
-
-      state.isFlipped = false;
-      state.isScrambled = true;
-
-      document.getElementById("scrambleDisplay").textContent = scrambleTokens.join(" ");
-
-      if (state.inspectionEnabled) {
-        startInspection();
-      }
-
-      playMechanicalSound("flip");
-      renderAll();
-    }
-
-    function resetClock() {
-      resetTimer();
-      state.history = [];
-      state.moveCount = 0;
-      state.isScrambled = false;
-      state.frontClocks.fill(0);
-      state.backClocks.fill(0);
-      state.frontAngles.fill(0);
-      state.backAngles.fill(0);
-      state.frontPinsUp = { UL: true, UR: true, DL: true, DR: true };
-      document.getElementById("solvedBanner").classList.remove("visible");
-      document.getElementById("scrambleDisplay").textContent = "Zurückgesetzt auf 12:00 Uhr";
-      playMechanicalSound("pin");
-      renderAll();
-    }
-
-    /* ==========================================================================
-       5. SPEEDCUBING-TIMER & LÖSUNGSPRÜFUNG
-       ========================================================================== */
-    function formatTime(ms) {
-      const totalSeconds = Math.floor(ms / 1000);
-      const minutes = Math.floor(totalSeconds / 60);
-      const seconds = totalSeconds % 60;
-      const centiseconds = Math.floor((ms % 1000) / 10);
-      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(centiseconds).padStart(2, "0")}`;
-    }
-
-    function resetTimer() {
-      if (state.timerInterval) {
-        clearInterval(state.timerInterval);
-        state.timerInterval = null;
-      }
-      state.timerStatus = "idle";
-      state.elapsedMs = 0;
-      updateTimerUI();
-    }
-
-    function startInspection() {
-      resetTimer();
-      state.timerStatus = "inspection";
-      state.inspectionStartTime = performance.now();
-      state.timerInterval = setInterval(() => {
-        const diff = performance.now() - state.inspectionStartTime;
-        const remaining = Math.max(0, 15 - Math.floor(diff / 1000));
-        const el = document.getElementById("timerDisplay");
-        el.textContent = `Insp: ${remaining}s`;
-        el.className = "stat-value inspection";
-        if (remaining === 0) {
-          startRunningTimer();
-        }
-      }, 100);
-    }
-
-    function startRunningTimer() {
-      if (state.timerInterval) clearInterval(state.timerInterval);
-      state.timerStatus = "running";
-      state.timerStartTime = performance.now();
-      state.timerInterval = setInterval(() => {
-        state.elapsedMs = performance.now() - state.timerStartTime;
-        updateTimerUI();
-      }, 25);
-    }
-
-    function handleTimerOnMove() {
-      if (state.isScrambled && (state.timerStatus === "idle" || state.timerStatus === "inspection")) {
-        startRunningTimer();
-      }
-    }
-
-    function updateTimerUI() {
-      const el = document.getElementById("timerDisplay");
-      if (state.timerStatus === "inspection") return;
-      el.textContent = formatTime(state.elapsedMs);
-      el.className = "stat-value";
-      if (state.timerStatus === "running") el.classList.add("running");
-      if (state.timerStatus === "solved") el.classList.add("solved");
-    }
-
-    function checkSolvedState() {
-      if (!state.isScrambled) return;
-      const allFrontTwelve = state.frontClocks.every(h => h === 0);
-      const allBackTwelve = state.backClocks.every(h => h === 0);
-
-      if (allFrontTwelve && allBackTwelve) {
-        if (state.timerInterval) {
-          clearInterval(state.timerInterval);
-          state.timerInterval = null;
-        }
-        state.timerStatus = "solved";
-        state.isScrambled = false;
-        updateTimerUI();
-        playMechanicalSound("solved");
-
-        let bestNote = "";
-        if (state.elapsedMs > 0 && (state.bestTimeMs === null || state.elapsedMs < state.bestTimeMs)) {
-          state.bestTimeMs = state.elapsedMs;
-          try {
-            localStorage.setItem("rubiks_clock_best_ms", String(Math.round(state.bestTimeMs)));
-          } catch (e) {}
-          document.getElementById("bestTimeDisplay").textContent = formatTime(state.bestTimeMs);
-          bestNote = " (Neue Bestzeit! 🏆)";
-        }
-
-        const timeStr = state.elapsedMs > 0 ? `Zeit: ${formatTime(state.elapsedMs)} · ` : "";
-        document.getElementById("solvedSummary").textContent = `${timeStr}Züge: ${state.moveCount}${bestNote}`;
-        document.getElementById("solvedBanner").classList.add("visible");
-      }
-    }
-
-    /* ==========================================================================
-       6. UI-AUFBAU & RENDERING DER UHREN-INSTANZEN
-       ========================================================================== */
-    const clockInstances = [];
-
-    function createClockDOM(containerId, side) {
-      const container = document.getElementById(containerId);
-      const device = document.createElement("div");
-      device.className = "clock-device";
-
-      // 4 Eckräder (UL, UR, DL, DR)
-      PIN_KEYS.forEach(pinKey => {
-        const wheel = document.createElement("div");
-        wheel.className = `corner-wheel ${pinKey}`;
-        wheel.title = `Eckrad ${pinKey} (Links: -1h | Rechts: +1h | Mausrad)`;
-
-        const body = document.createElement("div");
-        body.className = "wheel-body";
-
-        const leftHalf = document.createElement("div");
-        leftHalf.className = "wheel-half";
-        leftHalf.innerHTML = "<span>−</span>";
-        leftHalf.addEventListener("click", e => {
+      if (key !== "mini") {
+        pg.addEventListener("click", (e) => {
           e.stopPropagation();
-          turnWheel(side, pinKey, -1);
+          togglePin(k);
+        });
+      }
+      pinEl[key][k] = pg;
+    });
+
+    // 4 Eck-Rändelräder
+    [0, 2, 6, 8].forEach((ci) => {
+      const col = ci % 3;
+      const row = (ci / 3) | 0;
+      const dc = face === "front" ? col : 2 - col;
+      const x = dc === 0 ? 26 : 334;
+      const y = row === 0 ? 26 : 334;
+
+      const w = el("g", { class: "svg-wheel", transform: `translate(${x},${y})` }, svg);
+      const sp = el("g", { class: "wheel-spin" }, w);
+
+      el("circle", { r: 22.5, class: "svg-knurl" }, sp);
+      el("circle", { r: 19, class: "svg-wbase" }, sp);
+      el("circle", { class: "wheel-cap", r: 15.2, fill: `url(#g${key})` }, sp);
+      el("path", {
+        d: "M0,-12 L5,-3 L1.7,-3 L1.7,6 L-1.7,6 L-1.7,-3 L-5,-3 Z",
+        class: "svg-warrow"
+      }, sp);
+      el("title", {}, w, "Drehen (Rechtsklick oder Wischen: Gegenrichtung)");
+
+      if (key !== "mini") {
+        let dragStart = null;
+        let dragged = false;
+
+        w.addEventListener("pointerdown", (e) => {
+          if (e.button === 2) return;
+          dragStart = { x: e.clientX, y: e.clientY };
+          dragged = false;
         });
 
-        const rightHalf = document.createElement("div");
-        rightHalf.className = "wheel-half";
-        rightHalf.innerHTML = "<span>+</span>";
-        rightHalf.addEventListener("click", e => {
-          e.stopPropagation();
-          turnWheel(side, pinKey, 1);
-        });
-
-        wheel.addEventListener("wheel", e => {
-          e.preventDefault();
-          e.stopPropagation();
-          const dir = e.deltaY < 0 ? 1 : -1;
-          turnWheel(side, pinKey, dir);
-        }, { passive: false });
-
-        body.appendChild(leftHalf);
-        body.appendChild(rightHalf);
-        wheel.appendChild(body);
-        device.appendChild(wheel);
-      });
-
-      // Innenplatte mit 3x3 Zifferblättern
-      const plate = document.createElement("div");
-      plate.className = "clock-inner-plate";
-
-      const subClocks = [];
-      const handWrappers = [];
-
-      for (let i = 0; i < 9; i++) {
-        const dial = document.createElement("div");
-        dial.className = "sub-clock";
-
-        for (let h = 0; h < 12; h++) {
-          const tick = document.createElement("div");
-          tick.className = `tick t-${h === 0 ? 12 : h}`;
-          tick.style.transform = `rotate(${h * 30}deg)`;
-          dial.appendChild(tick);
-        }
-
-        const handWrap = document.createElement("div");
-        handWrap.className = "clock-hand-wrapper";
-        const hand = document.createElement("div");
-        hand.className = "clock-hand";
-        handWrap.appendChild(hand);
-        dial.appendChild(handWrap);
-
-        const cap = document.createElement("div");
-        cap.className = "clock-center-cap";
-        dial.appendChild(cap);
-
-        plate.appendChild(dial);
-        subClocks.push(dial);
-        handWrappers.push(handWrap);
-      }
-
-      // 4 mechanische Pins als direkte, hochpriorisierte <button>-Elemente
-      const pinButtons = {};
-      PIN_KEYS.forEach(pinKey => {
-        const pinBtn = document.createElement("button");
-        pinBtn.type = "button";
-        pinBtn.className = `pin-btn ${pinKey}`;
-        pinBtn.textContent = pinKey;
-        pinBtn.title = `Pin ${pinKey} drücken/herausziehen`;
-        pinBtn.addEventListener("click", e => {
-          e.preventDefault();
-          e.stopPropagation();
-          togglePin(side, pinKey);
-        });
-        plate.appendChild(pinBtn);
-        pinButtons[pinKey] = pinBtn;
-      });
-
-      device.appendChild(plate);
-      container.appendChild(device);
-
-      clockInstances.push({
-        side,
-        subClocks,
-        handWrappers,
-        pinButtons
-      });
-    }
-
-    const miniHands = [];
-    function initMiniPreview() {
-      const grid = document.getElementById("miniClockGrid");
-      for (let i = 0; i < 9; i++) {
-        const dial = document.createElement("div");
-        dial.className = "mini-dial";
-        const hand = document.createElement("div");
-        hand.className = "mini-hand";
-        dial.appendChild(hand);
-        grid.appendChild(dial);
-        miniHands.push(hand);
-      }
-    }
-
-    function renderAll() {
-      document.getElementById("moveCountDisplay").textContent = String(state.moveCount);
-      document.getElementById("btnUndo").disabled = state.history.length === 0;
-
-      // Einzelansicht: Vorder- oder Rückseite sichtbar schalten
-      const frontSingleEl = document.getElementById("clockFrontSingle");
-      const backSingleEl = document.getElementById("clockBackSingle");
-      const singleBadge = document.getElementById("singleSideBadge");
-
-      if (state.isFlipped) {
-        frontSingleEl.classList.add("hidden");
-        backSingleEl.classList.remove("hidden");
-        singleBadge.textContent = "Rückseite (Back)";
-        singleBadge.classList.add("back");
-      } else {
-        frontSingleEl.classList.remove("hidden");
-        backSingleEl.classList.add("hidden");
-        singleBadge.textContent = "Vorderseite (Front)";
-        singleBadge.classList.remove("back");
-      }
-
-      clockInstances.forEach(inst => {
-        const isFront = inst.side === "front";
-        const clocks = isFront ? state.frontClocks : state.backClocks;
-        const angles = isFront ? state.frontAngles : state.backAngles;
-
-        const activeSidePin = state.lastFocusedCorner;
-        const frontRefPin = isFront ? activeSidePin : FLIP_PIN_MAP[activeSidePin];
-        const refState = state.frontPinsUp[frontRefPin];
-
-        const highlightedSet = new Set();
-        PIN_KEYS.forEach(localP => {
-          const fP = isFront ? localP : FLIP_PIN_MAP[localP];
-          const isLocalUp = isFront ? state.frontPinsUp[fP] : !state.frontPinsUp[fP];
-          if (state.frontPinsUp[fP] === refState) {
-            if (isLocalUp) {
-              PIN_CLOCKS[localP].forEach(idx => highlightedSet.add(idx));
-            } else {
-              highlightedSet.add(PIN_CORNER_INDEX[localP]);
-            }
+        w.addEventListener("pointermove", (e) => {
+          if (!dragStart || dragged) return;
+          const dx = e.clientX - dragStart.x;
+          const dy = e.clientY - dragStart.y;
+          if (Math.hypot(dx, dy) > 18) {
+            dragged = true;
+            const sign = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : (dy < 0 ? 1 : -1);
+            turn(face, ci, sign);
           }
         });
 
-        for (let i = 0; i < 9; i++) {
-          inst.handWrappers[i].style.transform = `rotate(${angles[i]}deg)`;
-          inst.subClocks[i].classList.toggle("is-twelve", clocks[i] === 0);
-          inst.subClocks[i].classList.toggle("highlight-coupled", highlightedSet.has(i));
-        }
-
-        PIN_KEYS.forEach(localP => {
-          const fP = isFront ? localP : FLIP_PIN_MAP[localP];
-          const isUpOnThisSide = isFront ? state.frontPinsUp[fP] : !state.frontPinsUp[fP];
-          const btn = inst.pinButtons[localP];
-          btn.classList.toggle("is-up", isUpOnThisSide);
-          btn.classList.toggle("is-down", !isUpOnThisSide);
-          btn.setAttribute("aria-pressed", String(isUpOnThisSide));
+        w.addEventListener("pointerup", () => {
+          dragStart = null;
         });
-      });
 
-      // Mini-Vorschau aktualisieren
-      const previewIsBack = !state.isFlipped;
-      const previewClocks = previewIsBack ? state.backClocks : state.frontClocks;
-      document.getElementById("miniPreviewLabel").textContent = previewIsBack
-        ? "Rückseite (Vorschau)"
-        : "Vorderseite (Vorschau)";
+        w.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (dragged) {
+            dragged = false;
+            return;
+          }
+          turn(face, ci, st.dir);
+        });
 
-      for (let i = 0; i < 9; i++) {
-        miniHands[i].style.transform = `translateX(-50%) rotate(${previewClocks[i] * 30}deg)`;
-      }
-    }
-
-    /* ==========================================================================
-       7. VIEW-MODI, UMDREHEN (FLIP), TASTATUR & EVENTS
-       ========================================================================== */
-    function flipClock() {
-      const stage = document.getElementById("singleClockStage");
-      stage.classList.remove("animate-flip");
-      void stage.offsetWidth; // Reflow erzwingen für erneute Animation
-      stage.classList.add("animate-flip");
-
-      state.isFlipped = !state.isFlipped;
-      playMechanicalSound("flip");
-      renderAll();
-    }
-
-    function setViewMode(mode) {
-      state.viewMode = mode;
-      const isSingleMode = mode === "single";
-
-      document.getElementById("btnViewSingle").classList.toggle("active-toggle", isSingleMode);
-      document.getElementById("btnViewDual").classList.toggle("active-toggle", !isSingleMode);
-
-      document.getElementById("singleViewContainer").classList.toggle("hidden", !isSingleMode);
-      document.getElementById("miniPreviewCard").classList.toggle("hidden", !isSingleMode);
-      document.getElementById("dualContainer").classList.toggle("active", !isSingleMode);
-    }
-
-    document.getElementById("btnScramble").addEventListener("click", scrambleClock);
-    document.getElementById("btnReset").addEventListener("click", resetClock);
-    document.getElementById("btnUndo").addEventListener("click", undoMove);
-    document.getElementById("btnFlipMain").addEventListener("click", flipClock);
-    document.getElementById("btnQuickFlip").addEventListener("click", flipClock);
-
-    document.getElementById("btnViewSingle").addEventListener("click", () => setViewMode("single"));
-    document.getElementById("btnViewDual").addEventListener("click", () => setViewMode("dual"));
-
-    document.getElementById("btnSound").addEventListener("click", e => {
-      state.soundEnabled = !state.soundEnabled;
-      e.currentTarget.textContent = state.soundEnabled ? "🔊 Ton" : "🔇 Stumm";
-    });
-
-    document.getElementById("btnToggleInspection").addEventListener("click", e => {
-      state.inspectionEnabled = !state.inspectionEnabled;
-      e.currentTarget.textContent = state.inspectionEnabled ? "⏱ Inspektion: Ein" : "⏱ Inspektion: Aus";
-      e.currentTarget.classList.toggle("active-toggle", state.inspectionEnabled);
-    });
-
-    document.getElementById("btnToggleDrawer").addEventListener("click", e => {
-      const drawer = document.getElementById("helpDrawer");
-      const isOpen = drawer.classList.toggle("open");
-      e.currentTarget.classList.toggle("active-toggle", isOpen);
-    });
-
-    document.getElementById("themeSelect").addEventListener("change", e => {
-      document.body.setAttribute("data-theme", e.target.value);
-    });
-
-    document.getElementById("btnFullscreen").addEventListener("click", () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      } else {
-        document.exitFullscreen().catch(() => {});
-      }
-    });
-
-    // Tastatursteuerung
-    window.addEventListener("keydown", e => {
-      if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
-
-      const activeSide = state.viewMode === "single" && state.isFlipped ? "back" : "front";
-      const key = e.key.toLowerCase();
-
-      if (e.code === "Space" || key === "f") {
-        e.preventDefault();
-        flipClock();
-        return;
+        w.addEventListener("contextmenu", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          turn(face, ci, -st.dir);
+        });
       }
 
-      // Pins umschalten: 1, 2, 3, 4
-      const pinShortcuts = { "1": "UL", "2": "UR", "3": "DL", "4": "DR" };
-      if (pinShortcuts[key]) {
-        e.preventDefault();
-        togglePin(activeSide, pinShortcuts[key]);
-        return;
-      }
-
-      // Eckräder drehen: Q, W, A, S (+1h, mit Shift -1h)
-      const wheelShortcuts = { q: "UL", w: "UR", a: "DL", s: "DR" };
-      if (wheelShortcuts[key]) {
-        e.preventDefault();
-        const dir = e.shiftKey ? -1 : 1;
-        turnWheel(activeSide, wheelShortcuts[key], dir);
-        return;
-      }
-
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        turnWheel(activeSide, state.lastFocusedCorner, -1);
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        turnWheel(activeSide, state.lastFocusedCorner, 1);
-      } else if (key === "z") {
-        e.preventDefault();
-        undoMove();
-      }
+      wheelEl[key + ci] = sp;
     });
+  }
 
-    /* ==========================================================================
-       8. INITIALISIERUNG BEIM LADEN
-       ========================================================================== */
-    window.addEventListener("DOMContentLoaded", () => {
-      try {
-        const savedBest = localStorage.getItem("rubiks_clock_best_ms");
-        if (savedBest) {
-          state.bestTimeMs = Number(savedBest);
-          document.getElementById("bestTimeDisplay").textContent = formatTime(state.bestTimeMs);
+  // Exakte mechanische Gruppenkopplung beim Drehen eines Eckrads
+  function turn(face, corner, dir, rec = true, n = st.step) {
+    const k = KP[corner];
+    const D = (face === "front" ? 1 : -1) * dir * n * 30;
+    const F = new Set();
+    const B = new Set();
+    const Cs = new Set([corner]);
+
+    if (st.p[k]) {
+      for (let q = 0; q < 4; q++) {
+        if (st.p[q]) {
+          blk(q).forEach((i) => (CN.includes(i) ? Cs.add(i) : F.add(i)));
         }
-      } catch (e) {}
+      }
+    } else {
+      for (let q = 0; q < 4; q++) {
+        if (!st.p[q]) {
+          blk(q).forEach((i) => (CN.includes(i) ? Cs.add(i) : B.add(i)));
+        }
+      }
+    }
 
-      createClockDOM("clockFrontSingle", "front");
-      createClockDOM("clockBackSingle", "back");
-      createClockDOM("clockFrontDual", "front");
-      createClockDOM("clockBackDual", "back");
-      initMiniPreview();
-
-      renderAll();
+    const ch = [];
+    Cs.forEach((i) => ch.push(["a", i, D]));
+    F.forEach((i) => ch.push(["a", i, D]));
+    B.forEach((i) => ch.push(["b", i, -D]));
+    ch.forEach(([s, i, d]) => {
+      st[s][i] += d;
     });
-  </script>
+
+    if (rec) {
+      st.hist.push({ t: "t", ch });
+      playClick(dir > 0 ? 680 : 530);
+      counted();
+    }
+    render();
+  }
+
+  function togglePin(k, rec = true) {
+    st.p[k] = st.p[k] ? 0 : 1;
+    if (rec) {
+      st.hist.push({ t: "p", k });
+      playClick(st.p[k] ? 820 : 440);
+      counted();
+    }
+    render();
+  }
+
+  const solved = () =>
+    st.a.every((a) => mod(a, 360) === 0) &&
+    NC.every((i) => mod(st.b[i], 360) === 0);
+
+  const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+  function counted() {
+    st.moves++;
+    if (st.mixed && !st.run) {
+      st.run = true;
+      st.t0 = Date.now();
+    }
+    document.body.classList.remove("win");
+
+    if (st.mixed && solved()) {
+      st.run = false;
+      st.mixed = false;
+      const s = Math.max(1, Math.round((Date.now() - st.t0) / 1000));
+      if (st.bestSec === null || s < st.bestSec) {
+        st.bestSec = s;
+        try { localStorage.setItem("rc-best-sec", String(s)); } catch (_) {}
+      }
+      $("msg").textContent = `Gelöst in ${st.moves} Zügen und ${fmt(s)}. Stark!`;
+      document.body.classList.add("win");
+      playClick(960);
+    } else if (st.moves === 1 || !st.mixed) {
+      $("msg").textContent = st.mixed ? "Weiter so – bring alle 18 Zeiger auf 12:00!" : "Freies Drehen aktiv.";
+    }
+  }
+
+  function render() {
+    // 1) Zeiger, Zahlen & Zifferblatt-Kopplungsringe aktualisieren
+    const coupledFront = new Set();
+    const coupledBack = new Set();
+    for (let q = 0; q < 4; q++) {
+      if (st.p[q]) blk(q).forEach((i) => coupledFront.add(i));
+      else blk(q).forEach((i) => coupledBack.add(i));
+    }
+
+    for (let i = 0; i < 9; i++) {
+      const a = st.a[i];
+      const bk = CN.includes(i) ? -a : st.b[i];
+      for (const [key, f] of sides()) {
+        const g = f === "front" ? a : bk;
+        hands[key][i].style.transform = `rotate(${g}deg)`;
+        nums[key][i].textContent = mod(Math.round(g / 30), 12) || 12;
+        const isCoupled = f === "front" ? coupledFront.has(i) : coupledBack.has(i);
+        rims[key][i].classList.toggle("coupled", isCoupled);
+      }
+    }
+
+    // 2) 3D-Stifte (SVGs + Touch-Schnellwahl-Buttons)
+    for (let k = 0; k < 4; k++) {
+      for (const [key, f] of sides()) {
+        pinEl[key][k].classList.toggle("up", f === "front" ? !!st.p[k] : !st.p[k]);
+      }
+      const qBtn = $("qPin" + k);
+      if (qBtn) {
+        const activeUp = st.flipped ? !st.p[k] : !!st.p[k];
+        qBtn.classList.toggle("is-up", activeUp);
+        const label = ["UL", "UR", "DL", "DR"][k];
+        qBtn.innerHTML = `Pin ${label} (${k + 1})<small>${activeUp ? "OBEN" : "UNTEN"}</small>`;
+      }
+    }
+
+    // 3) Eck-Rändelräder
+    for (const key in wheelEl) {
+      const f = key.startsWith("mini") ? st.mf : (key.startsWith("front") ? "front" : "back");
+      const ci = +key.match(/\d+$/)[0];
+      wheelEl[key].style.transform = `rotate(${f === "front" ? st.a[ci] : -st.a[ci]}deg)`;
+    }
+
+    // 4) Telemetrie & Status-Anzeige
+    $("sMoves").textContent = st.moves;
+    $("sSide").textContent = st.flipped ? "Hinten" : "Vorne";
+    $("sBest").textContent = st.bestSec === null ? "–" : fmt(st.bestSec);
+
+    const isDone = solved();
+    const badge = $("sStatusBadge");
+    badge.textContent = isDone ? "Gelöst (12:00)" : "Ungesetzt";
+    badge.style.color = isDone ? "var(--success)" : "var(--text-muted)";
+  }
+
+  function undo() {
+    const m = st.hist.pop();
+    if (!m) return;
+    if (m.t === "t") {
+      m.ch.forEach(([s, i, d]) => { st[s][i] -= d; });
+    } else {
+      st.p[m.k] = st.p[m.k] ? 0 : 1;
+    }
+    st.moves = Math.max(0, st.moves - 1);
+    playClick(460);
+    render();
+  }
+
+  function mix() {
+    do {
+      for (let n = 0; n < 22; n++) {
+        if (Math.random() < 0.45) togglePin((Math.random() * 4) | 0, false);
+        turn(
+          Math.random() < 0.5 ? "front" : "back",
+          [0, 2, 6, 8][(Math.random() * 4) | 0],
+          Math.random() < 0.5 ? 1 : -1,
+          false,
+          1 + ((Math.random() * 6) | 0)
+        );
+      }
+      st.p = st.p.map(() => (Math.random() < 0.5 ? 1 : 0));
+    } while (solved());
+
+    st.hist = [];
+    st.moves = 0;
+    st.run = false;
+    st.mixed = true;
+    st.t0 = 0;
+    $("sTime").textContent = "0:00";
+    document.body.classList.remove("win");
+    $("msg").textContent = "Gemischt! Der Timer startet mit deinem ersten Zug.";
+    playClick(760);
+    render();
+  }
+
+  function reset() {
+    const nr = (a) => {
+      const m = mod(a, 360);
+      return a - (m > 180 ? m - 360 : m);
+    };
+    st.a = st.a.map(nr);
+    st.b = st.b.map(nr);
+    st.p = [1, 1, 1, 1];
+    st.hist = [];
+    st.moves = 0;
+    st.run = false;
+    st.mixed = false;
+    $("sTime").textContent = "0:00";
+    document.body.classList.remove("win");
+    $("msg").textContent = "Alle 18 Uhren auf zwölf Uhr zurückgesetzt.";
+    playClick(720);
+    render();
+  }
+
+  function flip() {
+    st.flipped = !st.flipped;
+    st.mf = st.flipped ? "front" : "back";
+    build(st.mf, "svgM", "mini");
+    const miniBtn = $("mini");
+    miniBtn.classList.toggle("is-front", st.flipped);
+    $("miniLbl").textContent = st.flipped ? "Vorderseite" : "Rückseite (y2)";
+    $("card").classList.toggle("flipped", st.flipped);
+    playClick(540);
+    render();
+  }
+
+  function setTheme(themeKey) {
+    document.body.setAttribute("data-theme", themeKey);
+    $("selTheme").value = themeKey;
+    try { localStorage.setItem("rc-theme-key", themeKey); } catch (_) {}
+  }
+
+  function toggleFullscreen() {
+    const d = document;
+    const r = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      return;
+    }
+    const req = r.requestFullscreen || r.webkitRequestFullscreen;
+    if (!req) {
+      $("msg").textContent = "Vollbild wird in diesem Browser nicht unterstützt.";
+      return;
+    }
+    try {
+      const p = req.call(r);
+      if (p && p.catch) {
+        p.catch(() => {
+          $("msg").textContent = "Vollbild ist in dieser eingebetteten Ansicht gesperrt.";
+        });
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener("fullscreenchange", () => {
+    $("bFull").textContent = document.fullscreenElement ? "Vollbild aus" : "Vollbild";
+  });
+
+  // Initialisierung nach vollständigem Laden des DOMs
+  document.addEventListener("DOMContentLoaded", () => {
+    build("front", "svgF");
+    build("back", "svgB");
+    build("back", "svgM", "mini");
+
+    // Gespeicherte Einstellungen laden
+    try {
+      const savedTheme = localStorage.getItem("rc-theme-key");
+      if (savedTheme) setTheme(savedTheme);
+      const savedBest = localStorage.getItem("rc-best-sec");
+      if (savedBest !== null && !Number.isNaN(Number(savedBest))) {
+        st.bestSec = Number(savedBest);
+      }
+    } catch (_) {}
+
+    // Schritt-Buttons (1 bis 6 Stunden)
+    const stepsContainer = $("steps");
+    [1, 2, 3, 4, 5, 6].forEach((n) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = String(n);
+      b.className = n === 1 ? "on" : "";
+      b.title = n + (n === 1 ? " Stunde" : " Stunden");
+      b.addEventListener("click", () => {
+        st.step = n;
+        [...stepsContainer.children].forEach((c) => c.classList.toggle("on", c === b));
+        playClick(600 + n * 35);
+      });
+      stepsContainer.appendChild(b);
+    });
+
+    // Hauptaktionen
+    $("bMix").addEventListener("click", mix);
+    $("bFlip").addEventListener("click", flip);
+    $("bUndo").addEventListener("click", undo);
+    $("bReset").addEventListener("click", reset);
+    $("mini").addEventListener("click", flip);
+    $("bFull").addEventListener("click", toggleFullscreen);
+
+    $("selTheme").addEventListener("change", (e) => setTheme(e.target.value));
+
+    $("bSound").addEventListener("click", () => {
+      st.sound = !st.sound;
+      const btn = $("bSound");
+      btn.textContent = st.sound ? "Ton: An" : "Ton: Aus";
+      btn.classList.toggle("active-pill", st.sound);
+      btn.setAttribute("aria-pressed", String(st.sound));
+      if (st.sound) playClick(720);
+    });
+
+    $("bDir").addEventListener("click", () => {
+      st.dir *= -1;
+      $("bDir").textContent = "Richtung: " + (st.dir > 0 ? "im Uhrzeigersinn" : "gegen den Uhrzeigersinn");
+      playClick(st.dir > 0 ? 660 : 520);
+    });
+
+    $("cNum").addEventListener("change", (e) => {
+      document.body.classList.toggle("shownum", e.target.checked);
+    });
+
+    // Smartphone- & Desktop-Schnellwahl für Pins (0..3)
+    document.querySelectorAll("[data-pin]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        togglePin(Number(btn.dataset.pin));
+      });
+    });
+
+    // Smartphone- & Desktop-Direktbuttons für Eckräder (- / +)
+    document.querySelectorAll("[data-wcorner]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const corner = Number(btn.dataset.wcorner);
+        const wdir = Number(btn.dataset.wdir);
+        const activeFace = st.flipped ? "back" : "front";
+        turn(activeFace, corner, wdir);
+      });
+    });
+
+    // Horizontaler Swipe über die 3D-Bühne zum Wenden (y2)
+    const stageArea = $("stageArea");
+    let swipeX = null;
+    stageArea.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".svg-pin") || e.target.closest(".svg-wheel")) return;
+      swipeX = e.clientX;
+    });
+    stageArea.addEventListener("pointerup", (e) => {
+      if (swipeX === null) return;
+      const dx = e.clientX - swipeX;
+      swipeX = null;
+      if (Math.abs(dx) > 72) flip();
+    });
+
+    // Tastatur-Shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+      const k = e.key.toLowerCase();
+      if (k === "1") togglePin(0);
+      else if (k === "2") togglePin(1);
+      else if (k === "3") togglePin(2);
+      else if (k === "4") togglePin(3);
+      else if (k === " " && document.activeElement.tagName !== "BUTTON") {
+        e.preventDefault();
+        flip();
+      } else if (k === "m") mix();
+      else if (k === "u") undo();
+      else if (k === "r") reset();
+      else if (k === "f") toggleFullscreen();
+      else if (k === "t") {
+        const keys = ["ebony", "sapphire", "emerald", "rose", "paper"];
+        const next = keys[(keys.indexOf($("selTheme").value) + 1) % keys.length];
+        setTheme(next);
+      }
+    });
+
+    // Live-Timer
+    window.setInterval(() => {
+      if (st.run) {
+        $("sTime").textContent = fmt(Math.round((Date.now() - st.t0) / 1000));
+      }
+    }, 250);
+
+    render();
+  });
+})();
+</script>
 </body>
 </html>
