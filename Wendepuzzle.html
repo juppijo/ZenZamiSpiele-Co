@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wendepuzzle 4×4</title>
+<meta name="claude:search" content="Ein Wendepuzzle in 2×2, 3×3, 4×4 oder 5×5 mit zweiseitigen Teilen. Man wendet Teile einer Reihe oder Spalte waagrecht oder senkrecht, bis das Ringmuster wieder stimmt. Dunkles Design mit Gold.">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0c0f1a;--fl:#171c2e;--gold:#d9ad4e;--tx:#f1e9d6;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 Barlow,sans-serif}
+main{max-width:440px;margin:auto;padding:16px;text-align:center}
+h1{font:400 44px/1 "Bebas Neue",sans-serif;letter-spacing:.04em;color:var(--gold);margin:4px 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px 0}
+button,select{font:600 15px Barlow,sans-serif;background:var(--fl);color:var(--tx);border:1px solid #6d5a30;border-radius:6px;padding:8px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--gold);color:var(--bg)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--tx)}
+#b{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;touch-action:none;user-select:none}
+#b button{padding:0;aspect-ratio:1;border:0;border-radius:4px;overflow:hidden}
+#b button{position:relative}
+#b button.s::after{content:"";position:absolute;inset:0;border:5px solid #fff;box-shadow:inset 0 0 0 4px #000;background:#fff2;animation:bl .7s ease-in-out infinite alternate}
+@keyframes bl{to{background:#fff8}}
+@media(prefers-reduced-motion:reduce){#b button.s::after{animation:none}}
+#b.tip button:not(.s){opacity:.25}
+svg{display:block;width:100%;height:100%;pointer-events:none}
+.prev{width:96px;height:96px;margin:0 auto 4px}
+.prev svg svg{width:100px;height:100px}
+#msg{min-height:24px;color:var(--gold);font-weight:600}
+details{text-align:left;margin-top:12px}
+h1{background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));-webkit-background-clip:text;background-clip:text;color:transparent}
+button,select,.file{border-color:var(--c2)}
+.file{border:1px solid var(--c2);background:var(--fl);border-radius:6px;padding:8px 12px;font-weight:600;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid var(--tx)}
+body.full details{display:none}
+body.full main{max-width:max(320px,min(100vw,calc(100dvh - 330px)))}
+</style>
+</head>
+<body>
+<main>
+<h1>Wendepuzzle</h1>
+<div class="row"><div><div id="ziel" class="prev"></div>Ziel vorne</div><div><div id="rueck" class="prev"></div>Rückseite</div></div>
+<div id="stat"></div>
+<div class="row"><button id="peek" aria-pressed="false">Rückseite zeigen</button></div>
+<div id="b"></div>
+<p id="msg" aria-live="polite"></p>
+<div class="row"><select id="th" aria-label="Farbthema"></select><select id="md" aria-label="Motiv"><option value="0">Muster / Bild</option><option value="1">Zahlen / Buchstaben</option></select><button id="fs" aria-pressed="false">Vollbild</button></div>
+<div class="row"><label class="file">Bild vorne<input type="file" accept="image/*" id="f0"></label><label class="file">Bild hinten<input type="file" accept="image/*" id="f1"></label><button id="nopic">Muster</button></div>
+<div class="row">Einzelnes Teil wenden:
+<button id="h" aria-pressed="true">waagrecht</button><button id="v" aria-pressed="false">senkrecht</button></div>
+<div class="row">
+<select id="sz" aria-label="Größe"><option value="2">2×2</option><option value="3">3×3</option><option value="4" selected>4×4</option><option value="5">5×5</option></select>
+<select id="lv" aria-label="Schwierigkeit"><option value="3">Leicht (3)</option><option value="6" selected>Mittel (6)</option><option value="12">Schwer (12)</option><option value="30">Meister (30)</option></select>
+<button id="neu">Neu mischen</button><button id="ueb">Üben (ungemischt)</button></div>
+<div class="row"><label><input type="checkbox" id="no1"> ohne Einzelteil</label><label><input type="checkbox" id="noR"> ohne ganze Reihe</label></div>
+<div class="row"><button id="undo">Zurück</button><button id="tip">Tipp</button><button id="solve">Lösen</button></div>
+<details><summary>Spielregeln</summary>
+<p>Wische über mehrere Teile einer Reihe oder Spalte: Der ganze Streifen wird umgedreht. Die Reihenfolge kehrt sich um und jedes Teil zeigt seine andere Seite, gespiegelt. Ein Antippen wendet ein einzelnes Teil.</p>
+<p>Die Vorderseite hat einen dunklen, die Rückseite einen hellen Grund. Bei eigenen Bildern ist die Rückseite eingefärbt, wenn du kein zweites Bild lädst. Gelöst ist das Puzzle, wenn alle Teile wie im Ziel liegen.</p>
+<p>Tastatur: Pfeile bewegen, Umschalt + Pfeile markieren, Enter wendet.</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),B=$('b');
+function art(x,y,s,back){
+ const [,dark,light,...col]=themes[theme],pic=pics[back]||pics[0];
+ let g;
+ if(pic){g=`<image href="${pic}" width="400" height="400" preserveAspectRatio="xMidYMid slice"${back&&!pics[1]?' style="filter:sepia(1) saturate(4) hue-rotate(170deg)"':''}/>`}
+ else{
+  g=`<rect width="400" height="400" fill="${back?light:dark}"/><g fill="none" stroke-width="${back?26:18}">`;
+  for(let r=28,n=0;r<430;r+=44,n++)g+=`<circle cx="150" cy="135" r="${r}" stroke="${col[n%col.length]}"/>`;
+  g+=`<path d="M0 310L400 190M270 0L330 400M150 135L0 20" stroke="${back?dark:light}" stroke-width="7"/></g><circle cx="150" cy="135" r="16" fill="${col[0]}"/>`}
+ return `<svg viewBox="${x} ${y} ${s} ${s}">${g}</svg>`;
+}
+const themes=[['Regenbogen','#1c1640','#fff4d6','#ff4d6d','#ff9f1c','#ffd60a','#2ec47a','#22b8e6','#9b5de5'],['Ozean','#052b44','#d8f6ff','#00b4d8','#48e5c2','#4361ee','#90e0ef'],['Dschungel','#10301f','#f1f7d2','#70c43c','#ffbe0b','#fb5607','#2a9d8f'],['Bonbon','#3b1147','#ffe3f1','#ff5ca8','#7ee8fa','#ffd166','#b388ff'],['Dunkelgold','#171c2e','#e8c875','#d9ad4e','#a67c2e']];
+let theme=0,pics=[null,null];
+try{theme=+localStorage.getItem('wpTheme')||0}catch(e){}
+if(!themes[theme])theme=0;
+const nums=()=>$('md').value==='1';
+function sym(i,back){
+ const [,dark,light,...col]=themes[theme];
+ const bg=back?light:dark,fg=back?dark:col[(i/N|0)%col.length];
+ return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${bg}"/><g fill="${fg}"><text x="50" y="67" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="600" font-size="52">${back?String.fromCharCode(65+i):i+1}.</text></g></svg>`;
+}
+function goal(){
+ for(const[id,b]of[['ziel',0],['rueck',1]])$(id).innerHTML=nums()?`<svg viewBox="0 0 ${N*100} ${N*100}">${[...Array(N*N)].map((_,i)=>sym(i,b).replace('<svg',`<svg x="${i%N*100}" y="${(i/N|0)*100}" width="100" height="100"`)).join('')}</svg>`:art(0,0,400,b);
+}
+let t,axis='h',hist,way,moves,start,done,busy=false,sel=[],from=null,foc=0;
+let N=4,lo=1,hi=4,peek=0,prac=0,cells=[];
+function build(){
+ B.textContent='';B.style.gridTemplateColumns=`repeat(${N},1fr)`;
+ cells=[...Array(N*N)].map((_,i)=>{const c=document.createElement('button');c.dataset.i=i;c.setAttribute('aria-label',`Reihe ${(i/N|0)+1}, Spalte ${i%N+1}`);B.append(c);return c});
+}
+function draw(){
+ t.forEach((p,i)=>cells[i].innerHTML=(nums()?sym(p.id,p.h^p.v^peek):art(p.id%N*400/N,(p.id/N|0)*400/N,400/N,p.h^p.v^peek)).replace('<svg',`<svg style="transform:scale(${p.h?-1:1},${p.v?-1:1})"`));
+}
+function apply(m){
+ const old=m.c.map(i=>t[i]).reverse();
+ m.c.forEach((i,k)=>{const p=old[k];t[i]={...p,[m.a]:p[m.a]^1}});
+}
+const same=(a,b)=>a.a===b.a&&''+a.c===''+b.c;
+function track(m){way.length&&same(way.at(-1),m)?way.pop():way.push(m)}
+const solved=()=>t.every((p,i)=>p.id===i&&!p.h&&!p.v);
+function segment(a,b){
+ const r=a/N|0,c=a%N,dr=(b/N|0)-r,dc=b%N-c,hor=Math.abs(dc)>=Math.abs(dr),d=hor?dc:dr;
+ const out=[...Array(Math.abs(d)+1)].map((_,k)=>a+Math.sign(d)*k*(hor?1:N)).sort((x,y)=>x-y);
+ return{a:d?(hor?'h':'v'):axis,c:out};
+}
+function mark(c){B.classList.remove('tip');sel=c;cells.forEach((e,i)=>e.classList.toggle('s',c.includes(i)))}
+async function turn(m){
+ busy=true;mark([]);
+ const rot=m.a==='h'?'rotateY':'rotateX',run=(a,b)=>Promise.all(m.c.map(i=>cells[i].animate([{transform:`${rot}(${a}deg)`},{transform:`${rot}(${b}deg)`}],{duration:matchMedia('(prefers-reduced-motion:reduce)').matches?1:130}).finished));
+ await run(0,90);apply(m);draw();await run(-90,0);busy=false;
+}
+function stats(){$('stat').textContent=`Züge: ${moves} | Zeit: ${Math.floor(((done||Date.now())-start)/1000)} s`}
+async function play(m,isUndo){
+ if(busy||done)return;
+ if(m.c.length<lo||m.c.length>hi){mark([]);$('msg').textContent=m.c.length<lo?'Einzelne Teile sind in dieser Stufe gesperrt.':'Ganze Reihen sind in dieser Stufe gesperrt.';return}
+ track(m);if(!isUndo){hist.push(m);moves++}else moves++;
+ $('msg').textContent='';await turn(m);
+ if(!prac&&solved()){done=Date.now();let best;
+  try{const k='wp'+(N!==4?N+'-':'')+$('lv').value+($('no1').checked?'a':'')+($('noR').checked?'b':'');best=+localStorage.getItem(k)||0;if(!best||moves<best){best=moves;localStorage.setItem(k,moves)}}catch(e){}
+  $('msg').textContent=`Gelöst in ${moves} Zügen!`+(best?` Bestwert: ${best}`:'')}
+ stats();
+}
+function neu(){
+ if(busy)return;
+ N=+$('sz').value;if(cells.length!==N*N)build();
+ const clash=N===2&&$('no1').checked&&$('noR').checked;if(clash)$('noR').checked=false;
+ lo=$('no1').checked?2:1;hi=$('noR').checked?N-1:N;
+ do{t=[...Array(N*N)].map((_,id)=>({id,h:0,v:0}));way=[];
+  for(let n=0;n<(prac?0:+$('lv').value);n++){
+   const a=Math.random()<.5?'h':'v',len=lo+(Math.random()*(hi-lo+1)|0),s=Math.random()*(N+1-len)|0,line=Math.random()*N|0;
+   const m={a,c:[...Array(len)].map((_,k)=>a==='h'?line*N+s+k:(s+k)*N+line)};apply(m);track(m)}
+ }while(!prac&&solved());
+ hist=[];moves=0;done=0;start=Date.now();mark([]);goal();draw();stats();$('msg').textContent=prac?'Übungsmodus: Probiere aus, was die Züge bewirken.':clash?'Bei 2×2 geht nur eine der beiden Sperren.':'Stelle das Ziel wieder her.';
+}
+const at=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#b button');
+B.onpointerdown=e=>{const c=at(e);if(!c||busy)return;from=+c.dataset.i;B.setPointerCapture(e.pointerId);mark([from])};
+B.onpointermove=e=>{const c=at(e);if(from!==null&&c)mark(segment(from,+c.dataset.i).c)};
+B.onpointerup=e=>{if(from===null)return;const c=at(e),a=from;from=null;c?play(segment(a,+c.dataset.i)):mark([])};
+B.onpointercancel=()=>{from=null;mark([])};
+let anchor=null;
+B.onkeydown=e=>{
+ const i=+e.target.dataset.i,d={ArrowLeft:i%N?-1:0,ArrowRight:i%N<N-1?1:0,ArrowUp:i>=N?-N:0,ArrowDown:i<N*N-N?N:0}[e.key];
+ if(d!==undefined){e.preventDefault();const n=i+d;cells[n].focus();if(e.shiftKey){anchor??=i;mark(segment(anchor,n).c)}else{anchor=null;mark([])}}
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();play(segment(anchor??i,i));anchor=null}
+};
+for(const a of['h','v'])$(a).onclick=()=>{axis=a;for(const b of['h','v'])$(b).setAttribute('aria-pressed',b===a)};
+$('sz').onchange=$('no1').onchange=$('noR').onchange=()=>{anchor=null;neu()};
+$('neu').onclick=$('lv').onchange=()=>{if(busy)return;prac=0;anchor=null;neu()};
+$('ueb').onclick=()=>{if(busy)return;prac=1;anchor=null;neu()};
+$('undo').onclick=()=>{if(!busy&&!done&&hist.length)play(hist.pop(),true)};
+$('tip').onclick=()=>{if(busy||done||!way.length)return;const m=way.at(-1);mark(m.c);B.classList.add('tip');$('msg').textContent=m.c.length>1?`Tipp: die markierten ${m.c.length} Teile wenden.`:`Tipp: dieses Teil ${m.a==='h'?'waagrecht':'senkrecht'} wenden.`};
+$('solve').onclick=async()=>{if(busy||done)return;done=Date.now();while(way.length){await turn(way.pop())}$('msg').textContent=prac?'Wieder am Anfang.':'Automatisch gelöst. Mische neu für die nächste Runde.';if(prac){done=0;hist=[]}stats()};
+function look(){
+ const c=themes[theme].slice(3),s=document.documentElement.style;
+ [0,1,2].forEach(i=>s.setProperty('--c'+(i+1),c[i%c.length]));
+ s.setProperty('--gold',c[c.length>2?2:0]);
+ goal();if(t)draw();
+}
+themes.forEach((x,i)=>$('th').add(new Option(x[0],i)));
+$('th').value=theme;
+$('th').onchange=()=>{theme=+$('th').value;try{localStorage.setItem('wpTheme',theme)}catch(e){}look()};
+[0,1].forEach(n=>$('f'+n).onchange=e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ const url=URL.createObjectURL(file),img=new Image(),r=new FileReader();
+ const fail=()=>$('msg').textContent='Dieses Bild lässt sich nicht öffnen. Versuche ein JPG oder PNG.';
+ r.onload=()=>{img.onload=()=>{
+  const cv=document.createElement('canvas'),m=Math.min(img.width,img.height);cv.width=cv.height=600;
+  cv.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,600,600);
+  pics[n]=cv.toDataURL('image/jpeg',.85);$('md').value='0';look()};img.onerror=fail;img.src=r.result};
+ r.onerror=fail;r.readAsDataURL(file);URL.revokeObjectURL(url);
+});
+$('md').onchange=look;
+$('peek').onclick=()=>{peek^=1;$('peek').setAttribute('aria-pressed',!!peek);$('peek').textContent=peek?'Zur Vorderansicht':'Rückseite zeigen';draw()};
+$('nopic').onclick=()=>{pics=[null,null];$('md').value='0';look()};
+function full(on){document.body.classList.toggle('full',on);$('fs').setAttribute('aria-pressed',on);$('fs').textContent=on?'Vollbild beenden':'Vollbild'}
+$('fs').onclick=()=>{
+ const on=!document.body.classList.contains('full');full(on);
+ try{(on?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen())?.catch(()=>{})}catch(e){}
+};
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)full(false)};
+look();
+setInterval(()=>{if(!done)stats()},1000);
+neu();
+</script>
+</body>
+</html>

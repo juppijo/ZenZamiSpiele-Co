@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Dual-Flip Puzzle</title>
+    <style>
+        :root {
+            --bg-top: #1f2b4d;
+            --bg-bottom: #0d1220;
+            --panel: rgba(24, 32, 54, 0.9);
+            --accent: #f4b942;
+            --accent-hover: #ffd166;
+            --text: #f4f6fa;
+            --text-muted: #9aa6c2;
+            --tile-size: 76px;
+            --gap: 8px;
+            --grid-size: 4;
+        }
+
+        /* Farbthemen */
+        body[data-theme="aurora"] {
+            --bg-top: #143642;
+            --bg-bottom: #0b132b;
+            --panel: rgba(15, 36, 48, 0.9);
+            --accent: #56cfe1;
+            --accent-hover: #80ffdb;
+        }
+
+        body[data-theme="ruby"] {
+            --bg-top: #3d1626;
+            --bg-bottom: #140b12;
+            --panel: rgba(45, 20, 34, 0.9);
+            --accent: #ff5d8f;
+            --accent-hover: #ff8fab;
+        }
+
+        body[data-theme="cosmos"] {
+            --bg-top: #241744;
+            --bg-bottom: #080614;
+            --panel: rgba(28, 20, 56, 0.9);
+            --accent: #c77dff;
+            --accent-hover: #e0aaff;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100dvh;
+            background: radial-gradient(circle at top, var(--bg-top) 0%, var(--bg-bottom) 100%);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            transition: background 0.4s ease;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(1.45rem, 5vw, 2.05rem);
+            letter-spacing: 2.5px;
+            background: linear-gradient(90deg, #ffe5b4, var(--accent), #ff8fab);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            margin-top: 2px;
+        }
+
+        /* Immer sichtbare Hauptleiste: Länge, Richtung, Züge, Einstellungen-Toggle */
+        .quick-bar {
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            padding: 8px 12px;
+            border-radius: 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255,255,255,0.1);
+            width: min(100%, 680px);
+            margin-bottom: 8px;
+        }
+
+        /* Einklappbares Einstellungs-Panel */
+        .settings-drawer {
+            display: none;
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            padding: 12px;
+            border-radius: 14px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+            border: 1px solid rgba(255,255,255,0.1);
+            width: min(100%, 680px);
+            margin-bottom: 10px;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .settings-drawer.open {
+            display: flex;
+        }
+
+        .settings-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.82rem;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #111520;
+            border: none;
+            padding: 7px 11px;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.2s, opacity 0.2s;
+            font-size: 0.82rem;
+            min-height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--accent-hover);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        .btn:disabled {
+            opacity: 0.32;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.12);
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.14);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(255,255,255,0.22);
+        }
+
+        .btn-secondary.active {
+            background: rgba(255,255,255,0.22);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .btn-mode {
+            padding: 6px 9px;
+            min-width: 34px;
+            background: rgba(0,0,0,0.3);
+            color: var(--text-muted);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .btn-mode.active {
+            background: rgba(255,255,255,0.18);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .btn-mode.hidden {
+            display: none;
+        }
+
+        select {
+            background: rgba(0,0,0,0.38);
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            padding: 6px 9px;
+            min-height: 36px;
+            font-size: 0.82rem;
+            cursor: pointer;
+            outline: none;
+        }
+
+        select option {
+            background: #1a2238;
+            color: #fff;
+        }
+
+        .file-label {
+            cursor: pointer;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .stats {
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+            color: var(--accent);
+            background: rgba(0,0,0,0.32);
+            padding: 6px 10px;
+            min-height: 36px;
+            display: inline-flex;
+            align-items: center;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.08);
+            font-size: 0.82rem;
+        }
+
+        .board-wrapper {
+            position: relative;
+            background: var(--panel);
+            padding: clamp(10px, 3vw, 18px);
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+            border: 1px solid rgba(255,255,255,0.1);
+            perspective: 1200px;
+            max-width: 100%;
+        }
+
+        .grid {
+            position: relative;
+            width: calc(var(--grid-size) * var(--tile-size) + (var(--grid-size) - 1) * var(--gap));
+            height: calc(var(--grid-size) * var(--tile-size) + (var(--grid-size) - 1) * var(--gap));
+            display: grid;
+            grid-template-columns: repeat(var(--grid-size), var(--tile-size));
+            grid-template-rows: repeat(var(--grid-size), var(--tile-size));
+            gap: var(--gap);
+        }
+
+        .tile {
+            width: var(--tile-size);
+            height: var(--tile-size);
+            position: relative;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            border-radius: 10px;
+        }
+
+        .tile.preview::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 12px;
+            border: 2.5px dashed var(--accent);
+            box-shadow: 0 0 12px var(--accent);
+            pointer-events: none;
+            z-index: 9;
+        }
+
+        .face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.24), 0 4px 10px rgba(0,0,0,0.35);
+            background-repeat: no-repeat;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .face-back {
+            transform: rotateY(180deg);
+        }
+
+        .tile.is-back .face-front {
+            display: none;
+        }
+        .tile.is-back .face-back {
+            transform: rotateY(0deg);
+        }
+
+        .face svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .glyph-face {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            font-weight: 800;
+            text-shadow: 0 3px 10px rgba(0,0,0,0.45);
+        }
+
+        .glyph-main {
+            font-size: clamp(1rem, calc(var(--tile-size) * 0.44), 2.3rem);
+            line-height: 1;
+        }
+
+        .glyph-tag {
+            position: absolute;
+            top: 4px;
+            left: 6px;
+            font-size: 0.62rem;
+            opacity: 0.72;
+            font-weight: 700;
+        }
+
+        .flip-overlay {
+            position: absolute;
+            transform-style: preserve-3d;
+            pointer-events: none;
+            z-index: 50;
+            transition: transform 0.52s cubic-bezier(0.34, 1.3, 0.64, 1);
+        }
+
+        .flip-overlay-item {
+            position: absolute;
+            width: var(--tile-size);
+            height: var(--tile-size);
+            transform-style: preserve-3d;
+        }
+
+        #win-banner {
+            display: none;
+            margin-top: 12px;
+            background: linear-gradient(135deg, #1b7f5c, #0f4c3a);
+            border: 2px solid #52d6a8;
+            padding: 10px 18px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 0.9rem;
+            animation: popIn 0.35s ease;
+        }
+
+        #win-banner.show {
+            display: block;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.88); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body data-theme="sunfire">
+
+    <header>
+        <h1>DUAL-FLIP</h1>
+        <div class="subtitle" id="subtitle">4×4 · Alle Längen</div>
+    </header>
+
+    <!-- Immer sichtbar: Länge, Richtung, Züge & Einstellungen-Schalter -->
+    <div class="quick-bar">
+        <div class="control-group">
+            <span>Länge:</span>
+            <button class="btn btn-mode active" data-len="1">1</button>
+            <button class="btn btn-mode" data-len="2">2</button>
+            <button class="btn btn-mode" data-len="3">3</button>
+            <button class="btn btn-mode" data-len="4">4</button>
+            <button class="btn btn-mode" data-len="5">5</button>
+        </div>
+
+        <div class="control-group">
+            <button class="btn btn-mode active" id="dir-h" title="Horizontal (Reihe)">↔</button>
+            <button class="btn btn-mode" id="dir-v" title="Vertikal (Spalte)">↕</button>
+        </div>
+
+        <div class="stats">Züge: <span id="move-count">0</span></div>
+
+        <button class="btn btn-secondary" id="btn-toggle-settings" aria-expanded="false">
+            ⚙ Einstellungen
+        </button>
+    </div>
+
+    <!-- Einklappbares Einstellungs-Menü -->
+    <div class="settings-drawer" id="settings-drawer">
+        <div class="settings-row">
+            <div class="control-group">
+                <span>Größe:</span>
+                <button class="btn btn-mode" data-size="2">2×2</button>
+                <button class="btn btn-mode" data-size="3">3×3</button>
+                <button class="btn btn-mode active" data-size="4">4×4</button>
+                <button class="btn btn-mode" data-size="5">5×5</button>
+            </div>
+
+            <div class="control-group">
+                <span>Stufe:</span>
+                <select id="difficulty-select">
+                    <option value="all">Standard (Alle)</option>
+                    <option value="no-one">Ohne 1 Teil</option>
+                    <option value="no-full">Ohne ganze Reihe</option>
+                    <option value="no-both">Weder 1 noch ganz</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <span>Thema:</span>
+                <select id="theme-select">
+                    <option value="sunfire">Sonnenfeuer</option>
+                    <option value="aurora">Polarlicht</option>
+                    <option value="ruby">Smaragd & Rubin</option>
+                    <option value="cosmos">Kosmos</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <button class="btn" id="btn-shuffle">Mischen</button>
+            <button class="btn btn-secondary" id="btn-reset">Reset</button>
+            <button class="btn btn-secondary" id="btn-fullscreen" title="Vollbild">⛶ Vollbild</button>
+        </div>
+
+        <div class="settings-row">
+            <label class="btn btn-secondary file-label">
+                🖼 Vorderseite
+                <input type="file" id="upload-front" accept="image/*">
+            </label>
+            <label class="btn btn-secondary file-label">
+                🎨 Rückseite
+                <input type="file" id="upload-back" accept="image/*">
+            </label>
+            <button class="btn btn-secondary" id="btn-numbers-letters">1–16 / A–P</button>
+            <button class="btn btn-secondary" id="btn-clear-images">Muster</button>
+        </div>
+    </div>
+
+    <div class="board-wrapper">
+        <div class="grid" id="grid"></div>
+    </div>
+
+    <div id="win-banner">
+        <strong>🎉 Gelöst!</strong> Alle Teile sitzen wieder an ihrem Platz!
+    </div>
+
+    <script>
+        let SIZE = 4;
+        const gridEl = document.getElementById('grid');
+        const moveCountEl = document.getElementById('move-count');
+        const winBanner = document.getElementById('win-banner');
+        const subtitleEl = document.getElementById('subtitle');
+        const difficultySelect = document.getElementById('difficulty-select');
+        const numLettersBtn = document.getElementById('btn-numbers-letters');
+        const settingsDrawer = document.getElementById('settings-drawer');
+        const toggleSettingsBtn = document.getElementById('btn-toggle-settings');
+
+        let board = [];
+        let moves = 0;
+        let flipLength = 1;
+        let direction = 'h';
+        let difficulty = 'all';
+        let hoveredTile = null;
+        let isAnimating = false;
+        let currentTheme = 'sunfire';
+        let frontImageUrl = null;
+        let backImageUrl = null;
+        let useNumbersAndLetters = false;
+
+        const THEMES = {
+            sunfire: {
+                front: { bg1: '#1d3557', bg2: '#2a4d7a', c1: '#ffb703', c2: '#fb8500', c3: '#8ecae6', dot: '#fff3b0' },
+                back:  { bg1: '#541f2d', bg2: '#7a2e42', c1: '#ff6b6b', c2: '#ffd166', c3: '#4ecdc4', dot: '#ffe5d9' }
+            },
+            aurora: {
+                front: { bg1: '#0b2545', bg2: '#134074', c1: '#48cae4', c2: '#80ffdb', c3: '#64dfdf', dot: '#caf0f8' },
+                back:  { bg1: '#2d1b4e', bg2: '#462878', c1: '#c77dff', c2: '#ff9e00', c3: '#72efdd', dot: '#f3d5ff' }
+            },
+            ruby: {
+                front: { bg1: '#0f3d30', bg2: '#1a5c49', c1: '#52b788', c2: '#ffd166', c3: '#95d5b2', dot: '#e9f5db' },
+                back:  { bg1: '#590d22', bg2: '#800f2f', c1: '#ff4d6d', c2: '#ffb3c1', c3: '#f4a261', dot: '#fff0f3' }
+            },
+            cosmos: {
+                front: { bg1: '#141133', bg2: '#281f5e', c1: '#00f5d4', c2: '#9b5de5', c3: '#00bbf9', dot: '#f15bb5' },
+                back:  { bg1: '#2e1038', bg2: '#4d194d', c1: '#ff006e', c2: '#fee440', c3: '#8338ec', dot: '#ffffff' }
+            }
+        };
+
+        function computeTileSize() {
+            const availW = Math.min(window.innerWidth - 64, 520);
+            const availH = Math.max(260, window.innerHeight - (settingsDrawer.classList.contains('open') ? 320 : 210));
+            const gap = window.innerWidth < 480 ? 6 : 8;
+            document.documentElement.style.setProperty('--gap', `${gap}px`);
+            const maxFromW = Math.floor((availW - (SIZE - 1) * gap) / SIZE);
+            const maxFromH = Math.floor((availH - (SIZE - 1) * gap) / SIZE);
+            const tileSize = Math.max(44, Math.min(104, maxFromW, maxFromH));
+            document.documentElement.style.setProperty('--tile-size', `${tileSize}px`);
+        }
+
+        function isLengthAllowed(len) {
+            if (len < 1 || len > SIZE) return false;
+            if ((difficulty === 'no-one' || difficulty === 'no-both') && len === 1) return false;
+            if ((difficulty === 'no-full' || difficulty === 'no-both') && len === SIZE) return false;
+            return true;
+        }
+
+        function getAllowedLengths() {
+            const list = [];
+            for (let len = 1; len <= SIZE; len++) {
+                if (isLengthAllowed(len)) list.push(len);
+            }
+            return list.length ? list : [1];
+        }
+
+        function createInitialBoard() {
+            board = Array.from({ length: SIZE }, (_, r) =>
+                Array.from({ length: SIZE }, (_, c) => ({
+                    origR: r,
+                    origC: c,
+                    isBack: false
+                }))
+            );
+        }
+
+        function updateControlsUI() {
+            document.documentElement.style.setProperty('--grid-size', SIZE);
+            computeTileSize();
+
+            const diffLabels = {
+                'all': 'Alle Längen',
+                'no-one': 'Ohne 1 Teil',
+                'no-full': 'Ohne ganze Reihe',
+                'no-both': 'Weder 1 noch ganz'
+            };
+            subtitleEl.textContent = `${SIZE}×${SIZE} · ${diffLabels[difficulty]}`;
+
+            const allowed = getAllowedLengths();
+            if (!allowed.includes(flipLength)) {
+                flipLength = allowed[0];
+            }
+
+            document.querySelectorAll('[data-len]').forEach(btn => {
+                const len = Number(btn.dataset.len);
+                btn.classList.toggle('hidden', len > SIZE);
+                btn.disabled = !isLengthAllowed(len);
+                btn.classList.toggle('active', len === flipLength);
+            });
+
+            const maxCount = SIZE * SIZE;
+            const lastLetter = String.fromCharCode(64 + maxCount);
+            numLettersBtn.textContent = `1–${maxCount} / A–${lastLetter}`;
+            numLettersBtn.classList.toggle('active', useNumbersAndLetters);
+        }
+
+        function createGlyphHTML(r, c, isBack) {
+            const p = THEMES[currentTheme][isBack ? 'back' : 'front'];
+            const index = r * SIZE + c;
+            const label = isBack ? String.fromCharCode(65 + index) : String(index + 1);
+            const tag = isBack ? 'B' : 'V';
+
+            return `
+                <div class="glyph-face" style="background: linear-gradient(145deg, ${p.bg2}, ${p.bg1}); color: ${p.dot}; border: 2px solid ${p.c1}66;">
+                    <span class="glyph-tag">${tag}</span>
+                    <span class="glyph-main">${label}</span>
+                </div>
+            `;
+        }
+
+        function createTileSVG(r, c, isBack) {
+            const p = THEMES[currentTheme][isBack ? 'back' : 'front'];
+            const total = SIZE * 100;
+            const center = total / 2;
+            const scale = total / 400;
+            const xOff = c * 100;
+            const yOff = r * 100;
+            const gradId = `g_${currentTheme}_${isBack ? 'b' : 'f'}_${SIZE}`;
+
+            return `
+            <svg viewBox="${xOff} ${yOff} 100 100" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="${gradId}" cx="50%" cy="50%" r="70%">
+                        <stop offset="0%" stop-color="${p.bg2}"/>
+                        <stop offset="100%" stop-color="${p.bg1}"/>
+                    </radialGradient>
+                </defs>
+                <rect x="${xOff}" y="${yOff}" width="100" height="100" fill="url(#${gradId})" />
+                <circle cx="${center}" cy="${center}" r="${185 * scale}" fill="none" stroke="${p.c3}" stroke-width="${8 * scale}" opacity="0.65" />
+                <circle cx="${center}" cy="${center}" r="${150 * scale}" fill="none" stroke="${p.c2}" stroke-width="${5 * scale}" stroke-dasharray="${18 * scale} ${12 * scale}" opacity="0.8"/>
+                <polygon points="${center},${25 * scale} ${total - 25 * scale},${center} ${center},${total - 25 * scale} ${25 * scale},${center}" fill="none" stroke="${p.c1}" stroke-width="${10 * scale}" stroke-linejoin="round"/>
+                ${isBack 
+                    ? `<circle cx="${center}" cy="${center}" r="${110 * scale}" fill="none" stroke="${p.c1}" stroke-width="${12 * scale}" stroke-dasharray="${30 * scale} ${14 * scale}"/>`
+                    : `<rect x="${115 * scale}" y="${115 * scale}" width="${170 * scale}" height="${170 * scale}" fill="none" stroke="${p.c2}" stroke-width="${12 * scale}" transform="rotate(45 ${center} ${center})"/>`
+                }
+                <line x1="0" y1="0" x2="${total}" y2="${total}" stroke="${p.c3}" stroke-width="${4 * scale}" opacity="0.5"/>
+                <line x1="${total}" y1="0" x2="0" y2="${total}" stroke="${p.c3}" stroke-width="${4 * scale}" opacity="0.5"/>
+                <circle cx="${center}" cy="${center}" r="${56 * scale}" fill="${p.c2}" opacity="0.45"/>
+                <circle cx="${center}" cy="${center}" r="${30 * scale}" fill="${p.dot}" />
+                <circle cx="${xOff + 50}" cy="${yOff + 50}" r="5" fill="${p.c1}" opacity="0.45"/>
+            </svg>`;
+        }
+
+        function applyFaceContent(el, origR, origC, isBack) {
+            const imgUrl = isBack ? (backImageUrl || frontImageUrl) : frontImageUrl;
+            if (imgUrl) {
+                el.innerHTML = '';
+                el.style.backgroundImage = `url("${imgUrl}")`;
+                el.style.backgroundSize = `${SIZE * 100}% ${SIZE * 100}%`;
+                el.style.backgroundPosition = `${(origC / (SIZE - 1)) * 100}% ${(origR / (SIZE - 1)) * 100}%`;
+                el.style.filter = (isBack && !backImageUrl) ? 'hue-rotate(160deg) saturate(1.2) brightness(0.9)' : 'none';
+            } else if (useNumbersAndLetters) {
+                el.style.backgroundImage = 'none';
+                el.style.filter = 'none';
+                el.innerHTML = createGlyphHTML(origR, origC, isBack);
+            } else {
+                el.style.backgroundImage = 'none';
+                el.style.filter = 'none';
+                el.innerHTML = createTileSVG(origR, origC, isBack);
+            }
+        }
+
+        function renderBoard() {
+            gridEl.innerHTML = '';
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    const cell = board[r][c];
+                    const tile = document.createElement('div');
+                    tile.className = 'tile' + (cell.isBack ? ' is-back' : '');
+                    tile.dataset.r = r;
+                    tile.dataset.c = c;
+
+                    const front = document.createElement('div');
+                    front.className = 'face face-front';
+                    applyFaceContent(front, cell.origR, cell.origC, false);
+
+                    const back = document.createElement('div');
+                    back.className = 'face face-back';
+                    applyFaceContent(back, cell.origR, cell.origC, true);
+
+                    tile.appendChild(front);
+                    tile.appendChild(back);
+
+                    tile.addEventListener('pointerenter', (e) => {
+                        if (isAnimating || e.pointerType === 'touch') return;
+                        hoveredTile = { r, c };
+                        updatePreview();
+                    });
+
+                    tile.addEventListener('click', () => {
+                        if (isAnimating || !isLengthAllowed(flipLength)) return;
+                        const group = getTargetGroup(r, c, flipLength, direction);
+                        animateAndFlipGroup(group, direction);
+                    });
+
+                    gridEl.appendChild(tile);
+                }
+            }
+            updatePreview();
+        }
+
+        function getTargetGroup(r, c, len, dir) {
+            const group = [];
+            if (dir === 'h') {
+                let startC = c;
+                if (startC + len > SIZE) startC = SIZE - len;
+                for (let i = 0; i < len; i++) {
+                    group.push({ r, c: startC + i });
+                }
+            } else {
+                let startR = r;
+                if (startR + len > SIZE) startR = SIZE - len;
+                for (let i = 0; i < len; i++) {
+                    group.push({ r: startR + i, c });
+                }
+            }
+            return group;
+        }
+
+        function clearPreview() {
+            document.querySelectorAll('.tile.preview').forEach(el => el.classList.remove('preview'));
+        }
+
+        function updatePreview() {
+            clearPreview();
+            if (!hoveredTile || isAnimating || !isLengthAllowed(flipLength)) return;
+            const group = getTargetGroup(hoveredTile.r, hoveredTile.c, flipLength, direction);
+            group.forEach(({ r, c }) => {
+                const el = gridEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+                if (el) el.classList.add('preview');
+            });
+        }
+
+        function animateAndFlipGroup(group, dir) {
+            isAnimating = true;
+            clearPreview();
+
+            const first = group[0];
+            const last = group[group.length - 1];
+            const firstEl = gridEl.querySelector(`.tile[data-r="${first.r}"][data-c="${first.c}"]`);
+            const lastEl = gridEl.querySelector(`.tile[data-r="${last.r}"][data-c="${last.c}"]`);
+
+            const gridRect = gridEl.getBoundingClientRect();
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+
+            const overlay = document.createElement('div');
+            overlay.className = 'flip-overlay';
+            overlay.style.left = `${firstRect.left - gridRect.left}px`;
+            overlay.style.top = `${firstRect.top - gridRect.top}px`;
+            overlay.style.width = `${lastRect.right - firstRect.left}px`;
+            overlay.style.height = `${lastRect.bottom - firstRect.top}px`;
+
+            group.forEach(({ r, c }) => {
+                const origEl = gridEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+                const origRect = origEl.getBoundingClientRect();
+                const cell = board[r][c];
+
+                const item = document.createElement('div');
+                item.className = 'flip-overlay-item';
+                item.style.left = `${origRect.left - firstRect.left}px`;
+                item.style.top = `${origRect.top - firstRect.top}px`;
+
+                const front = document.createElement('div');
+                front.className = 'face face-front';
+                applyFaceContent(front, cell.origR, cell.origC, cell.isBack);
+
+                const back = document.createElement('div');
+                back.className = 'face face-back';
+                applyFaceContent(back, cell.origR, cell.origC, !cell.isBack);
+                if (dir === 'v') {
+                    back.style.transform = 'rotateX(180deg)';
+                }
+
+                item.appendChild(front);
+                item.appendChild(back);
+                overlay.appendChild(item);
+
+                origEl.style.visibility = 'hidden';
+            });
+
+            gridEl.appendChild(overlay);
+            overlay.getBoundingClientRect();
+            overlay.style.transform = dir === 'h' ? 'rotateY(180deg)' : 'rotateX(180deg)';
+
+            setTimeout(() => {
+                const values = group.map(({ r, c }) => ({
+                    ...board[r][c],
+                    isBack: !board[r][c].isBack
+                })).reverse();
+
+                group.forEach(({ r, c }, idx) => {
+                    board[r][c] = values[idx];
+                });
+
+                overlay.remove();
+                moves++;
+                moveCountEl.textContent = moves;
+                isAnimating = false;
+                renderBoard();
+                checkWin();
+            }, 540);
+        }
+
+        function checkWin() {
+            const allMatchFront = board.every((row, r) =>
+                row.every((cell, c) => cell.origR === r && cell.origC === c && !cell.isBack)
+            );
+            const allMatchBack = board.every((row, r) =>
+                row.every((cell, c) => cell.origR === r && cell.origC === c && cell.isBack)
+            );
+            if ((allMatchFront || allMatchBack) && moves > 0) {
+                winBanner.classList.add('show');
+            } else {
+                winBanner.classList.remove('show');
+            }
+        }
+
+        function shuffleBoard() {
+            if (isAnimating) return;
+            winBanner.classList.remove('show');
+            const allowed = getAllowedLengths();
+            const steps = (SIZE * 3) + Math.floor(Math.random() * 10);
+            for (let i = 0; i < steps; i++) {
+                const len = allowed[Math.floor(Math.random() * allowed.length)];
+                const dir = Math.random() < 0.5 ? 'h' : 'v';
+                const r = Math.floor(Math.random() * SIZE);
+                const c = Math.floor(Math.random() * SIZE);
+                const group = getTargetGroup(r, c, len, dir);
+
+                const values = group.map(({ r: gr, c: gc }) => ({
+                    ...board[gr][gc],
+                    isBack: !board[gr][gc].isBack
+                })).reverse();
+
+                group.forEach(({ r: gr, c: gc }, idx) => {
+                    board[gr][gc] = values[idx];
+                });
+            }
+            moves = 0;
+            moveCountEl.textContent = moves;
+            renderBoard();
+        }
+
+        function resetBoard() {
+            if (isAnimating) return;
+            createInitialBoard();
+            moves = 0;
+            moveCountEl.textContent = moves;
+            winBanner.classList.remove('show');
+            renderBoard();
+        }
+
+        toggleSettingsBtn.addEventListener('click', () => {
+            const isOpen = settingsDrawer.classList.toggle('open');
+            toggleSettingsBtn.setAttribute('aria-expanded', String(isOpen));
+            computeTileSize();
+        });
+
+        window.addEventListener('resize', computeTileSize);
+
+        gridEl.addEventListener('mouseleave', () => {
+            hoveredTile = null;
+            clearPreview();
+        });
+
+        document.querySelectorAll('[data-size]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isAnimating) return;
+                document.querySelectorAll('[data-size]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                SIZE = Number(btn.dataset.size);
+                updateControlsUI();
+                resetBoard();
+            });
+        });
+
+        difficultySelect.addEventListener('change', (e) => {
+            difficulty = e.target.value;
+            updateControlsUI();
+            updatePreview();
+        });
+
+        document.querySelectorAll('[data-len]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.disabled) return;
+                document.querySelectorAll('[data-len]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                flipLength = Number(btn.dataset.len);
+                updatePreview();
+            });
+        });
+
+        const dirHBtn = document.getElementById('dir-h');
+        const dirVBtn = document.getElementById('dir-v');
+        dirHBtn.addEventListener('click', () => {
+            direction = 'h';
+            dirHBtn.classList.add('active');
+            dirVBtn.classList.remove('active');
+            updatePreview();
+        });
+        dirVBtn.addEventListener('click', () => {
+            direction = 'v';
+            dirVBtn.classList.add('active');
+            dirHBtn.classList.remove('active');
+            updatePreview();
+        });
+
+        document.getElementById('theme-select').addEventListener('change', (e) => {
+            currentTheme = e.target.value;
+            document.body.setAttribute('data-theme', currentTheme);
+            renderBoard();
+        });
+
+        document.getElementById('btn-shuffle').addEventListener('click', shuffleBoard);
+        document.getElementById('btn-reset').addEventListener('click', resetBoard);
+
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+
+        function handleImageUpload(inputEl, isBack) {
+            inputEl.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    if (isBack) backImageUrl = ev.target.result;
+                    else frontImageUrl = ev.target.result;
+                    useNumbersAndLetters = false;
+                    updateControlsUI();
+                    renderBoard();
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        handleImageUpload(document.getElementById('upload-front'), false);
+        handleImageUpload(document.getElementById('upload-back'), true);
+
+        numLettersBtn.addEventListener('click', () => {
+            frontImageUrl = null;
+            backImageUrl = null;
+            document.getElementById('upload-front').value = '';
+            document.getElementById('upload-back').value = '';
+            useNumbersAndLetters = !useNumbersAndLetters;
+            updateControlsUI();
+            renderBoard();
+        });
+
+        document.getElementById('btn-clear-images').addEventListener('click', () => {
+            frontImageUrl = null;
+            backImageUrl = null;
+            useNumbersAndLetters = false;
+            document.getElementById('upload-front').value = '';
+            document.getElementById('upload-back').value = '';
+            updateControlsUI();
+            renderBoard();
+        });
+
+        updateControlsUI();
+        createInitialBoard();
+        renderBoard();
+    </script>
+</body>
+</html>
