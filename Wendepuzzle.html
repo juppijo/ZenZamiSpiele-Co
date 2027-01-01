@@ -56,7 +56,7 @@ body.full main{max-width:max(320px,min(100vw,calc(100dvh - 330px)))}
 <div class="row"><label><input type="checkbox" id="no1"> ohne Einzelteil</label><label><input type="checkbox" id="noR"> ohne ganze Reihe</label></div>
 <div class="row"><button id="undo">Zurück</button><button id="tip">Tipp</button><button id="solve">Lösen</button></div>
 <details><summary>Spielregeln</summary>
-<p>Wische über mehrere Teile einer Reihe oder Spalte: Der ganze Streifen wird umgedreht. Die Reihenfolge kehrt sich um und jedes Teil zeigt seine andere Seite, gespiegelt. Ein Antippen wendet ein einzelnes Teil.</p>
+<p>Wische über mehrere Teile einer Reihe oder Spalte: Der ganze Streifen wird umgedreht. Die Reihenfolge kehrt sich um und jedes Teil zeigt seine andere Seite. Beim senkrechten Wenden steht es danach um 180° gedreht. Ein Antippen wendet ein einzelnes Teil.</p>
 <p>Die Vorderseite hat einen dunklen, die Rückseite einen hellen Grund. Bei eigenen Bildern ist die Rückseite eingefärbt, wenn du kein zweites Bild lädst. Gelöst ist das Puzzle, wenn alle Teile wie im Ziel liegen.</p>
 <p>Tastatur: Pfeile bewegen, Umschalt + Pfeile markieren, Enter wendet.</p></details>
 </main>
@@ -92,7 +92,7 @@ function build(){
  cells=[...Array(N*N)].map((_,i)=>{const c=document.createElement('button');c.dataset.i=i;c.setAttribute('aria-label',`Reihe ${(i/N|0)+1}, Spalte ${i%N+1}`);B.append(c);return c});
 }
 function draw(){
- t.forEach((p,i)=>cells[i].innerHTML=(nums()?sym(p.id,p.h^p.v^peek):art(p.id%N*400/N,(p.id/N|0)*400/N,400/N,p.h^p.v^peek)).replace('<svg',`<svg style="transform:scale(${p.h?-1:1},${p.v?-1:1})"`));
+ t.forEach((p,i)=>{const back=p.h^p.v^peek,id=back?p.id-p.id%N+N-1-p.id%N:p.id,pos=peek?i-i%N+N-1-i%N:i;cells[pos].innerHTML=(nums()?sym(id,back):art(id%N*400/N,(id/N|0)*400/N,400/N,back)).replace('<svg',`<svg style="transform:scale(${p.v?-1:1},${p.v?-1:1})"`)});
 }
 function apply(m){
  const old=m.c.map(i=>t[i]).reverse();
@@ -115,6 +115,7 @@ async function turn(m){
 function stats(){$('stat').textContent=`Züge: ${moves} | Zeit: ${Math.floor(((done||Date.now())-start)/1000)} s`}
 async function play(m,isUndo){
  if(busy||done)return;
+ if(peek){mark([]);$('msg').textContent='Zum Spielen zuerst zur Vorderansicht wechseln.';return}
  if(m.c.length<lo||m.c.length>hi){mark([]);$('msg').textContent=m.c.length<lo?'Einzelne Teile sind in dieser Stufe gesperrt.':'Ganze Reihen sind in dieser Stufe gesperrt.';return}
  track(m);if(!isUndo){hist.push(m);moves++}else moves++;
  $('msg').textContent='';await turn(m);
@@ -150,9 +151,9 @@ for(const a of['h','v'])$(a).onclick=()=>{axis=a;for(const b of['h','v'])$(b).se
 $('sz').onchange=$('no1').onchange=$('noR').onchange=()=>{anchor=null;neu()};
 $('neu').onclick=$('lv').onchange=()=>{if(busy)return;prac=0;anchor=null;neu()};
 $('ueb').onclick=()=>{if(busy)return;prac=1;anchor=null;neu()};
-$('undo').onclick=()=>{if(!busy&&!done&&hist.length)play(hist.pop(),true)};
-$('tip').onclick=()=>{if(busy||done||!way.length)return;const m=way.at(-1);mark(m.c);B.classList.add('tip');$('msg').textContent=m.c.length>1?`Tipp: die markierten ${m.c.length} Teile wenden.`:`Tipp: dieses Teil ${m.a==='h'?'waagrecht':'senkrecht'} wenden.`};
-$('solve').onclick=async()=>{if(busy||done)return;done=Date.now();while(way.length){await turn(way.pop())}$('msg').textContent=prac?'Wieder am Anfang.':'Automatisch gelöst. Mische neu für die nächste Runde.';if(prac){done=0;hist=[]}stats()};
+$('undo').onclick=()=>{if(!busy&&!done&&!peek&&hist.length)play(hist.pop(),true)};
+$('tip').onclick=()=>{if(busy||done||peek||!way.length)return;const m=way.at(-1);mark(m.c);B.classList.add('tip');$('msg').textContent=m.c.length>1?`Tipp: die markierten ${m.c.length} Teile wenden.`:`Tipp: dieses Teil ${m.a==='h'?'waagrecht':'senkrecht'} wenden.`};
+$('solve').onclick=async()=>{if(busy||done||peek)return;done=Date.now();while(way.length){await turn(way.pop())}$('msg').textContent=prac?'Wieder am Anfang.':'Automatisch gelöst. Mische neu für die nächste Runde.';if(prac){done=0;hist=[]}stats()};
 function look(){
  const c=themes[theme].slice(3),s=document.documentElement.style;
  [0,1,2].forEach(i=>s.setProperty('--c'+(i+1),c[i%c.length]));
@@ -173,7 +174,7 @@ $('th').onchange=()=>{theme=+$('th').value;try{localStorage.setItem('wpTheme',th
  r.onerror=fail;r.readAsDataURL(file);URL.revokeObjectURL(url);
 });
 $('md').onchange=look;
-$('peek').onclick=()=>{peek^=1;$('peek').setAttribute('aria-pressed',!!peek);$('peek').textContent=peek?'Zur Vorderansicht':'Rückseite zeigen';draw()};
+$('peek').onclick=()=>{peek^=1;$('peek').setAttribute('aria-pressed',!!peek);$('peek').textContent=peek?'Zur Vorderansicht':'Rückseite zeigen';mark([]);draw()};
 $('nopic').onclick=()=>{pics=[null,null];$('md').value='0';look()};
 function full(on){document.body.classList.toggle('full',on);$('fs').setAttribute('aria-pressed',on);$('fs').textContent=on?'Vollbild beenden':'Vollbild'}
 $('fs').onclick=()=>{
