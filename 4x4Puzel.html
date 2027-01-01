@@ -100,7 +100,7 @@
             margin-bottom: 8px;
         }
 
-        /* Einklappbares Einstellungs-Panel */
+        /* Einklappbares Einstellungs-Menü */
         .settings-drawer {
             display: none;
             background: var(--panel);
@@ -246,6 +246,7 @@
             border: 1px solid rgba(255,255,255,0.1);
             perspective: 1200px;
             max-width: 100%;
+            touch-action: none;
         }
 
         .grid {
@@ -256,6 +257,7 @@
             grid-template-columns: repeat(var(--grid-size), var(--tile-size));
             grid-template-rows: repeat(var(--grid-size), var(--tile-size));
             gap: var(--gap);
+            touch-action: none;
         }
 
         .tile {
@@ -263,8 +265,13 @@
             height: var(--tile-size);
             position: relative;
             transform-style: preserve-3d;
-            cursor: pointer;
+            cursor: grab;
             border-radius: 10px;
+            touch-action: none;
+        }
+
+        .tile:active {
+            cursor: grabbing;
         }
 
         .tile.preview::after {
@@ -276,6 +283,51 @@
             box-shadow: 0 0 12px var(--accent);
             pointer-events: none;
             z-index: 9;
+        }
+
+        .tile.swipe-active::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 12px;
+            border: 3px solid var(--accent-hover);
+            background: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 0 16px var(--accent);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .tile.swipe-blocked::after {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            border-radius: 12px;
+            border: 3px dashed #ff5d8f;
+            background: rgba(255, 93, 143, 0.14);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .swipe-badge {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--accent);
+            color: #111520;
+            font-size: 0.75rem;
+            font-weight: 800;
+            padding: 2px 9px;
+            border-radius: 999px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            pointer-events: none;
+            z-index: 60;
+            white-space: nowrap;
+        }
+
+        .swipe-badge.blocked {
+            background: #ff5d8f;
+            color: #fff;
         }
 
         .face {
@@ -348,6 +400,13 @@
             width: var(--tile-size);
             height: var(--tile-size);
             transform-style: preserve-3d;
+        }
+
+        .hint-line {
+            margin-top: 8px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            text-align: center;
         }
 
         #win-banner {
@@ -454,9 +513,11 @@
         </div>
     </div>
 
-    <div class="board-wrapper">
+    <div class="board-wrapper" id="board-wrapper">
         <div class="grid" id="grid"></div>
     </div>
+
+    <div class="hint-line">Wische mit dem Finger über 1 bis mehrere Steine (↔ oder ↕) zum Drehen – oder tippe direkt.</div>
 
     <div id="win-banner">
         <strong>🎉 Gelöst!</strong> Alle Teile sitzen wieder an ihrem Platz!
@@ -465,6 +526,7 @@
     <script>
         let SIZE = 4;
         const gridEl = document.getElementById('grid');
+        const boardWrapper = document.getElementById('board-wrapper');
         const moveCountEl = document.getElementById('move-count');
         const winBanner = document.getElementById('win-banner');
         const subtitleEl = document.getElementById('subtitle');
@@ -484,6 +546,10 @@
         let frontImageUrl = null;
         let backImageUrl = null;
         let useNumbersAndLetters = false;
+
+        // Wisch-Zustand (Pointer / Touch / Maus)
+        let swipeState = null;
+        let swipeBadgeEl = null;
 
         const THEMES = {
             sunfire: {
@@ -506,7 +572,7 @@
 
         function computeTileSize() {
             const availW = Math.min(window.innerWidth - 64, 520);
-            const availH = Math.max(260, window.innerHeight - (settingsDrawer.classList.contains('open') ? 320 : 210));
+            const availH = Math.max(260, window.innerHeight - (settingsDrawer.classList.contains('open') ? 340 : 235));
             const gap = window.innerWidth < 480 ? 6 : 8;
             document.documentElement.style.setProperty('--gap', `${gap}px`);
             const maxFromW = Math.floor((availW - (SIZE - 1) * gap) / SIZE);
@@ -528,6 +594,20 @@
                 if (isLengthAllowed(len)) list.push(len);
             }
             return list.length ? list : [1];
+        }
+
+        function setDirectionUI(dir) {
+            direction = dir;
+            dirHBtn.classList.toggle('active', dir === 'h');
+            dirVBtn.classList.toggle('active', dir === 'v');
+        }
+
+        function setLengthUI(len) {
+            if (!isLengthAllowed(len)) return;
+            flipLength = len;
+            document.querySelectorAll('[data-len]').forEach(btn => {
+                btn.classList.toggle('active', Number(btn.dataset.len) === flipLength);
+            });
         }
 
         function createInitialBoard() {
@@ -658,15 +738,28 @@
                     tile.appendChild(back);
 
                     tile.addEventListener('pointerenter', (e) => {
-                        if (isAnimating || e.pointerType === 'touch') return;
+                        if (isAnimating || swipeState || e.pointerType === 'touch') return;
                         hoveredTile = { r, c };
                         updatePreview();
                     });
 
-                    tile.addEventListener('click', () => {
-                        if (isAnimating || !isLengthAllowed(flipLength)) return;
-                        const group = getTargetGroup(r, c, flipLength, direction);
-                        animateAndFlipGroup(group, direction);
+                    tile.addEventListener('pointerdown', (e) => {
+                        if (isAnimating) return;
+                        if (e.pointerType === 'mouse' && e.button !== 0) return;
+                        e.preventDefault();
+                        clearPreview();
+                        swipeState = {
+                            pointerId: e.pointerId,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            startR: r,
+                            startC: c,
+                            dir: null,
+                            group: [{ r, c }],
+                            moved: false
+                        };
+                        gridEl.setPointerCapture(e.pointerId);
+                        updateSwipeHighlight();
                     });
 
                     gridEl.appendChild(tile);
@@ -674,6 +767,121 @@
             }
             updatePreview();
         }
+
+        function getTileCoordsFromPoint(clientX, clientY) {
+            const rect = gridEl.getBoundingClientRect();
+            const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gap')) || 8;
+            const tileSize = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tile-size')) || 76;
+            const step = tileSize + gap;
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+            const c = Math.min(SIZE - 1, Math.max(0, Math.floor(x / step)));
+            const r = Math.min(SIZE - 1, Math.max(0, Math.floor(y / step)));
+            return { r, c };
+        }
+
+        function clearSwipeHighlight() {
+            document.querySelectorAll('.tile.swipe-active, .tile.swipe-blocked').forEach(el => {
+                el.classList.remove('swipe-active', 'swipe-blocked');
+            });
+            if (swipeBadgeEl) {
+                swipeBadgeEl.remove();
+                swipeBadgeEl = null;
+            }
+        }
+
+        function updateSwipeHighlight() {
+            clearSwipeHighlight();
+            if (!swipeState) return;
+            const allowed = isLengthAllowed(swipeState.group.length);
+            const cls = allowed ? 'swipe-active' : 'swipe-blocked';
+
+            swipeState.group.forEach(({ r, c }) => {
+                const el = gridEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+                if (el) el.classList.add(cls);
+            });
+
+            const first = swipeState.group[0];
+            const firstEl = gridEl.querySelector(`.tile[data-r="${first.r}"][data-c="${first.c}"]`);
+            if (firstEl) {
+                const gridRect = gridEl.getBoundingClientRect();
+                const firstRect = firstEl.getBoundingClientRect();
+                swipeBadgeEl = document.createElement('div');
+                swipeBadgeEl.className = 'swipe-badge' + (allowed ? '' : ' blocked');
+                const dirSymbol = swipeState.dir === 'v' ? '↕' : '↔';
+                const len = swipeState.group.length;
+                swipeBadgeEl.textContent = allowed
+                    ? `${dirSymbol} ${len}`
+                    : `${dirSymbol} ${len} gesperrt`;
+                swipeBadgeEl.style.left = `${firstRect.left - gridRect.left + firstRect.width / 2}px`;
+                swipeBadgeEl.style.top = `${Math.max(4, firstRect.top - gridRect.top - 22)}px`;
+                gridEl.appendChild(swipeBadgeEl);
+            }
+        }
+
+        gridEl.addEventListener('pointermove', (e) => {
+            if (!swipeState || e.pointerId !== swipeState.pointerId || isAnimating) return;
+            const dx = e.clientX - swipeState.startX;
+            const dy = e.clientY - swipeState.startY;
+            const threshold = 14;
+
+            if (!swipeState.dir && Math.hypot(dx, dy) >= threshold) {
+                swipeState.dir = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v';
+                swipeState.moved = true;
+            }
+
+            const coords = getTileCoordsFromPoint(e.clientX, e.clientY) || { r: swipeState.startR, c: swipeState.startC };
+
+            if (!swipeState.dir) {
+                swipeState.group = [{ r: swipeState.startR, c: swipeState.startC }];
+            } else if (swipeState.dir === 'h') {
+                const r = swipeState.startR;
+                const minC = Math.min(swipeState.startC, coords.c);
+                const maxC = Math.max(swipeState.startC, coords.c);
+                const group = [];
+                for (let c = minC; c <= maxC; c++) group.push({ r, c });
+                swipeState.group = group;
+            } else {
+                const c = swipeState.startC;
+                const minR = Math.min(swipeState.startR, coords.r);
+                const maxR = Math.max(swipeState.startR, coords.r);
+                const group = [];
+                for (let r = minR; r <= maxR; r++) group.push({ r, c });
+                swipeState.group = group;
+            }
+
+            updateSwipeHighlight();
+        });
+
+        function finishSwipe(e) {
+            if (!swipeState || (e && e.pointerId !== swipeState.pointerId)) return;
+            const current = swipeState;
+            swipeState = null;
+            clearSwipeHighlight();
+
+            if (gridEl.hasPointerCapture(current.pointerId)) {
+                gridEl.releasePointerCapture(current.pointerId);
+            }
+
+            if (isAnimating) return;
+
+            if (current.moved && current.dir) {
+                const len = current.group.length;
+                if (!isLengthAllowed(len)) return;
+                setDirectionUI(current.dir);
+                setLengthUI(len);
+                animateAndFlipGroup(current.group, current.dir);
+            } else {
+                // Einfaches Tippen / Klicken nutzt aktuelle Länge & Richtung
+                if (!isLengthAllowed(flipLength)) return;
+                const group = getTargetGroup(current.startR, current.startC, flipLength, direction);
+                animateAndFlipGroup(group, direction);
+            }
+        }
+
+        gridEl.addEventListener('pointerup', finishSwipe);
+        gridEl.addEventListener('pointercancel', finishSwipe);
 
         function getTargetGroup(r, c, len, dir) {
             const group = [];
@@ -699,7 +907,7 @@
 
         function updatePreview() {
             clearPreview();
-            if (!hoveredTile || isAnimating || !isLengthAllowed(flipLength)) return;
+            if (!hoveredTile || isAnimating || swipeState || !isLengthAllowed(flipLength)) return;
             const group = getTargetGroup(hoveredTile.r, hoveredTile.c, flipLength, direction);
             group.forEach(({ r, c }) => {
                 const el = gridEl.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
@@ -860,9 +1068,7 @@
         document.querySelectorAll('[data-len]').forEach(btn => {
             btn.addEventListener('click', () => {
                 if (btn.disabled) return;
-                document.querySelectorAll('[data-len]').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                flipLength = Number(btn.dataset.len);
+                setLengthUI(Number(btn.dataset.len));
                 updatePreview();
             });
         });
@@ -870,15 +1076,11 @@
         const dirHBtn = document.getElementById('dir-h');
         const dirVBtn = document.getElementById('dir-v');
         dirHBtn.addEventListener('click', () => {
-            direction = 'h';
-            dirHBtn.classList.add('active');
-            dirVBtn.classList.remove('active');
+            setDirectionUI('h');
             updatePreview();
         });
         dirVBtn.addEventListener('click', () => {
-            direction = 'v';
-            dirVBtn.classList.add('active');
-            dirHBtn.classList.remove('active');
+            setDirectionUI('v');
             updatePreview();
         });
 
